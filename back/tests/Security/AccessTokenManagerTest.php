@@ -12,12 +12,17 @@ use Symfony\Component\Security\Core\Exception\BadCredentialsException;
 
 final class AccessTokenManagerTest extends TestCase
 {
-    private const string SECRET = 'un-secret-de-test-de-32-octets-au-moins';
+    private string $secret;
+
+    protected function setUp(): void
+    {
+        $this->secret = random_bytes(32);
+    }
 
     public function testUnJetonDonneLIdentifiantDuCompteEtRienDePersonnel(): void
     {
         $user = new User('camille@example.com', 'Camille');
-        $manager = new AccessTokenManager(self::SECRET, new MockClock());
+        $manager = new AccessTokenManager($this->secret, new MockClock());
         $token = $manager->issue($user);
 
         self::assertSame($user->getUserIdentifier(), $manager->getUserBadgeFrom($token)->getUserIdentifier());
@@ -29,7 +34,7 @@ final class AccessTokenManagerTest extends TestCase
     public function testUnJetonExpireEstRefuse(): void
     {
         $clock = new MockClock();
-        $manager = new AccessTokenManager(self::SECRET, $clock);
+        $manager = new AccessTokenManager($this->secret, $clock);
         $token = $manager->issue(new User('camille@example.com', 'Camille'));
         $clock->sleep(AccessTokenManager::LIFETIME + 1);
 
@@ -39,15 +44,15 @@ final class AccessTokenManagerTest extends TestCase
 
     public function testUnJetonSigneAvecUnAutreSecretEstRefuse(): void
     {
-        $token = new AccessTokenManager('un-autre-secret-de-32-octets-au-moins!!', new MockClock())->issue(new User('camille@example.com', 'Camille'));
+        $token = new AccessTokenManager(random_bytes(32), new MockClock())->issue(new User('camille@example.com', 'Camille'));
 
         $this->expectException(BadCredentialsException::class);
-        new AccessTokenManager(self::SECRET, new MockClock())->getUserBadgeFrom($token);
+        new AccessTokenManager($this->secret, new MockClock())->getUserBadgeFrom($token);
     }
 
     public function testUnTexteQuelconqueEstRefuse(): void
     {
         $this->expectException(BadCredentialsException::class);
-        new AccessTokenManager(self::SECRET, new MockClock())->getUserBadgeFrom('pas-un-jeton');
+        new AccessTokenManager($this->secret, new MockClock())->getUserBadgeFrom('pas-un-jeton');
     }
 }
