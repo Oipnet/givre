@@ -50,6 +50,23 @@ export function describeCompartments(names: readonly string[]): string {
   return `${names.length} ${compartmentKind(names).toLowerCase()}${names.length > 1 ? 's' : ''}`
 }
 
+/**
+ * Le nom lui-même s'il est libre, sinon le même avec un numéro : une pièce peut avoir deux congélateurs.
+ * « Cuisine » donne « Cuisine 2 », puis « Cuisine 3 ».
+ */
+export function freeName(name: string, taken: readonly string[]): string {
+  const isTaken = (candidate: string) => taken.some(other => sameName(other, candidate))
+  const wanted = name.trim()
+  if (!isTaken(wanted)) return wanted
+
+  const [, base = wanted, last = '1'] = /^(.*\S)\s+(\d{1,3})$/.exec(wanted) ?? []
+  for (let number = Number(last) + 1; ; number++) {
+    const suffix = ` ${number}`
+    const candidate = base.slice(0, NAME_MAX_LENGTH - suffix.length) + suffix
+    if (!isTaken(candidate)) return candidate
+  }
+}
+
 export function sameName(a: string, b: string): boolean {
   return a.trim().localeCompare(b.trim(), 'fr', { sensitivity: 'base' }) === 0
 }
