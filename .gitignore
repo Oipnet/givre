@@ -1,0 +1,8 @@
+# Secrets et réglages locaux
+.env.local
+.env.prod
+
+# Éditeurs et système
+.DS_Store
+.idea/
+.vscode/
