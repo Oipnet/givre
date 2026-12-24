@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { afterLogin, invitationUrl, readInvitation, readLoginLink, withInvitation } from '../../app/lib/invitation'
+import { afterLogin, invitationUrl, readInvitation, readLoginLink, readPastedLink, withInvitation } from '../../app/lib/invitation'
 
 const LOGIN = 'a'.repeat(64)
 const INVITATION = 'b'.repeat(64)
@@ -23,6 +23,16 @@ describe('l’invitation dans l’adresse', () => {
     expect(readLoginLink(`#${LOGIN}.${INVITATION}`)).toEqual({ token: LOGIN, invitation: INVITATION })
     expect(readLoginLink(`#${LOGIN}`)).toEqual({ token: LOGIN, invitation: undefined })
     expect(readLoginLink('')).toEqual({ token: '', invitation: undefined })
+  })
+
+  it('retrouve le lien de connexion dans un texte collé', () => {
+    const link = `https://givre.example/connexion/lien#${LOGIN}`
+
+    expect(readPastedLink(link)).toBe(`#${LOGIN}`)
+    expect(readPastedLink(`${link}.${INVITATION}`)).toBe(`#${LOGIN}.${INVITATION}`)
+    expect(readPastedLink(`Bonjour,\n${link}.\nÀ bientôt`)).toBe(`#${LOGIN}`)
+    expect(readPastedLink('https://givre.example/connexion')).toBeUndefined()
+    expect(readPastedLink('')).toBeUndefined()
   })
 
   it('ramène à l’invitation après la connexion, sinon à l’accueil', () => {

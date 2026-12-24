@@ -21,6 +21,11 @@ export function readLoginLink(hash: string): { token: string, invitation?: strin
   return { token, invitation: readInvitation(invitation) }
 }
 
+/** Retrouve la partie après le « # » dans un lien de connexion collé, même entouré du texte de l'email. */
+export function readPastedLink(text: string): string | undefined {
+  return /\/connexion\/lien(#[0-9a-z.]+)/i.exec(text)?.[1]?.replace(/\.$/, '')
+}
+
 export function withInvitation(path: string, invitation?: string): Destination {
   return invitation ? { path, hash: `#${invitation}` } : { path }
 }

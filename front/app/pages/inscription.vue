@@ -9,6 +9,7 @@ const email = ref('')
 const password = ref('')
 const withPassword = ref(false)
 const linkSent = ref(false)
+const { error: pasteError, open: openPasted } = usePastedLink()
 
 const { pending, errors, submit } = useSubmission(async () => {
   await $fetch('/api/auth/register', {
@@ -36,7 +37,9 @@ const { pending, errors, submit } = useSubmission(async () => {
     <UxLienEnvoye
       v-if="linkSent"
       :email="email"
+      :erreur="pasteError"
       @recommencer="linkSent = false"
+      @coller="openPasted"
     />
     <UxFormulaire
       v-else

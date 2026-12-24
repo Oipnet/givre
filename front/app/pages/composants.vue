@@ -393,6 +393,20 @@ function deplacer(index: number, vers: number) {
       />
     </UxPile>
 
+    <UxTexte niveau="section">
+      Installation et mise à jour
+    </UxTexte>
+    <UxEtapes
+      :etapes="[
+        { icone: 'partager', titre: 'Dans Safari, touchez Partager', detail: 'En bas de l’écran.' },
+        { icone: 'ecranAccueil', titre: 'Ouvrez Givre depuis son icône' },
+      ]"
+    />
+    <UxAvis
+      texte="Une nouvelle version de Givre est prête."
+      action="Mettre à jour"
+    />
+
     <template #message>
       <UxAnnulation
         v-model="message"
