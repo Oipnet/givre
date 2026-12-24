@@ -1,17 +1,10 @@
 import type { Page } from '@playwright/test'
-import type { Item } from '../shared/types/item'
 import { expect, test } from '@playwright/test'
-import { signUpWithFreezers } from './helpers'
+import { readItems, signUpWithFreezers } from './helpers'
 
 const field = (page: Page) => page.getByRole('textbox', { name: 'Chercher ou ajouter' })
 const suggestion = (page: Page, name: RegExp) => page.getByRole('list', { name: 'Produits à ajouter' }).getByRole('button', { name })
 const chosen = (page: Page, group: string) => page.getByRole('group', { name: group }).getByRole('button', { pressed: true })
-
-/** Les articles du foyer, tels que le serveur les a enregistrés. */
-async function readItems(page: Page): Promise<Item[]> {
-  const [household] = await (await page.request.get('/api/households')).json()
-  return (await page.request.get(`/api/households/${household.id}/items`)).json()
-}
 
 test('un nouveau produit, puis le même en deux gestes', async ({ page }) => {
   await signUpWithFreezers(page, ['Cuisine', 'Garage'])
@@ -94,7 +87,7 @@ test('une réponse perdue ne fait rien compter deux fois', async ({ page }) => {
   await page.route('/api/movements', async (route) => {
     await route.fetch()
     await route.abort()
-  }, { times: 1 })
+  }, { times: 3 })
 
   await page.getByRole('button', { name: 'Ranger' }).click()
   await expect(page.getByRole('alert')).toHaveText('Pas de réponse. Vérifiez le réseau, puis réessayez.')

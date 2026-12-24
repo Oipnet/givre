@@ -2,7 +2,7 @@
 import type { Echeance } from './UxEcheance.vue'
 
 /**
- * Un article en stock. Avec `@ouvrir`, toucher la ligne l'ouvre ; avec `@sortir`, « −1 » en sort une unité.
+ * Un article en stock. Avec `@ouvrir`, toucher la ligne l'ouvre ; avec `@sortir`, « −1 » en sort une unité, sauf à zéro.
  * Sans eux, la ligne ne fait que montrer l'article.
  */
 defineProps<{
@@ -37,6 +37,7 @@ defineProps<{
     <button
       v-if="onSortir"
       type="button"
+      :disabled="quantite === 0"
       :aria-label="`Sortir 1 ${nom}`"
       class="h-14 w-15 shrink-0 rounded-2xl bg-touche text-xl font-semibold text-touche-encre"
       :class="[UX_APPUI, UX_FOCUS]"
