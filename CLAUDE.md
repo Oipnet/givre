@@ -1,0 +1,71 @@
+# Givre
+
+Inventaire de congélateur, multi-foyers. Règle d'or : ajouter ou sortir un produit prend moins de 5 secondes.
+Les stories et leurs critères d'acceptation sont dans les issues GitHub, un jalon par étape.
+
+## Architecture
+
+```
+navigateur ──> Caddy (service app, HTTPS) ──> serveur Nuxt (service front) ──> API Symfony (service app, port interne 8080) ──> PostgreSQL
+```
+
+- `back/` : PHP 8.5, Symfony 8, API Platform, Doctrine, FrankenPHP.
+- `front/` : Nuxt 4 en SPA (`ssr: false`), TypeScript, Tailwind 4. Le serveur Nuxt tourne aussi en production : il sert la page et les routes de `server/`.
+- `compose.yaml` est commun ; `compose.override.yaml` s'ajoute en développement, `compose.prod.yaml` en production.
+
+## Commandes
+
+Tout tourne dans Docker : `docker compose up --build`, puis <http://localhost:8080>. L'API et sa documentation sont sur <http://localhost:8081/api/docs>.
+Au démarrage, `app` installe les dépendances Composer et passe les migrations ; `front` installe les dépendances pnpm.
+
+| Contrôle | Commande |
+| --- | --- |
+| Tout le back | `docker compose exec app composer check` |
+| PHPUnit | `docker compose exec app composer test` |
+| Un seul test | `docker compose exec app vendor/bin/phpunit --filter NomDuTest` |
+| PHPStan (niveau max) | `docker compose exec app composer phpstan` |
+| PHP-CS-Fixer | `docker compose exec app composer cs` (corriger : `composer cs:fix`) |
+| Tout le front | `docker compose exec front pnpm check` |
+| Vitest | `docker compose exec front pnpm test` |
+| ESLint | `docker compose exec front pnpm lint` (corriger : `pnpm lint:fix`) |
+| Types | `docker compose exec front pnpm typecheck` |
+| Playwright | `cd front && pnpm install && pnpm exec playwright install chromium && pnpm e2e` |
+
+Playwright tourne sur la machine, pas dans un conteneur, et vise l'application déjà démarrée. `BASE_URL` change l'adresse visée, `CHROMIUM_PATH` le navigateur utilisé.
+
+Migration après un changement d'entité : `docker compose exec app php bin/console doctrine:migrations:diff`, puis `doctrine:migrations:migrate`.
+
+L'intégration continue (`.github/workflows/ci.yml`) lance ces contrôles à chaque pull request. Playwright y vise les images de production.
+
+## Règles du front
+
+1. **Les pages n'assemblent que des composants UX.** Dans `app/pages/`, seulement des composants `Ux*` de `app/components/ux/` : pas de balise HTML, pas de `class` ni de `style`, pas de bloc `<style>`. `<template>` est permis. La règle ESLint `givre/pages-ux` (`front/eslint/pages-ux.ts`) le vérifie. S'il manque un composant, le créer dans `components/ux/`.
+2. **Tailwind pour la mise en forme, un minimum de CSS écrit à la main.** `app/assets/css/main.css` contient le thème, clair et sombre, et rien d'autre tant que Tailwind suffit. Utiliser les couleurs du thème (`bg-fond`, `text-encre`, `bg-action`…), jamais une couleur en dur.
+3. **Le navigateur n'appelle jamais Symfony.** Il appelle une route de `server/api/`, qui appelle Symfony avec `symfony()` (`server/utils/symfony.ts`). L'adresse de Symfony est dans `runtimeConfig` (`NUXT_SYMFONY_URL`), hors de `public`. Le port de l'API n'est pas publié en production.
+4. **La logique de synchronisation et le parseur de dictée ne dépendent pas de Vue.** Ils vont dans `app/lib/`, où ESLint refuse les imports de Vue et de Nuxt. Les tests sont dans `tests/`.
+
+Une page charge ses données par un composable (`app/composables/`). Les types échangés entre `server/` et `app/` sont dans `shared/types/`.
+
+## Règles du back
+
+- Tout est fermé par défaut : une route publique se déclare dans `access_control` (`config/packages/security.yaml`).
+- Les ressources de l'API sont dans `src/ApiResource/` ou `src/Entity/`, leurs providers et processors dans `src/State/`.
+- L'API parle JSON ; les erreurs suivent `application/problem+json`, et leur `detail` peut être montré à l'utilisateur : l'écrire en français.
+- Les tests de l'API étendent `App\Tests\ApiTestCase` et utilisent `createApiClient()`. Chaque test est annulé en base par une transaction.
+- `back/AGENTS.md` vient de la recette Symfony. Il reste utile pour les conventions de Symfony 8.2, sauf les commandes `symfony …`, remplacées ici par `docker compose exec app`, et la langue, fixée ci-dessous.
+- `config/reference.php` et `config/schema.json` sont générés : ne pas les modifier à la main.
+
+## Langue et noms
+
+- Interface, commentaires, documentation et noms des tests en français.
+- Identifiants du code en anglais, sauf les couleurs du thème et les composants `Ux*`, qui suivent les noms des maquettes.
+- Vocabulaire du domaine : foyer `Household`, membre `Member`, invitation `Invitation`, congélateur `Freezer`, emplacement (tiroir ou étagère) `Compartment`, article `Item`, mouvement `Movement`.
+
+## Dépendances
+
+- TypeScript reste en 6.0 : `typescript-eslint`, utilisé par `@nuxt/eslint`, n'accepte pas encore TypeScript 7.
+- pnpm refuse les paquets publiés depuis moins d'un jour. Attendre plutôt que contourner ce contrôle.
+
+## Sécurité
+
+Le dépôt est public : aucun secret, aucune donnée personnelle. Les secrets de production sont dans `.env.prod`, ignoré par git. Les valeurs de `back/.env*` et de `compose.override.yaml` ne servent qu'en développement et aux tests.

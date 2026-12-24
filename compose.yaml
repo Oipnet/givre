@@ -1,0 +1,30 @@
+# Commun au développement et à la production.
+# compose.override.yaml complète ce fichier en développement, compose.prod.yaml en production.
+name: givre
+
+services:
+  app:
+    build:
+      context: ./back
+    depends_on:
+      database:
+        condition: service_healthy
+
+  front:
+    build:
+      context: ./front
+    environment:
+      NUXT_SYMFONY_URL: http://app:8080
+
+  database:
+    image: postgres:18-alpine
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready --username="$$POSTGRES_USER" --dbname="$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - database_data:/var/lib/postgresql
+
+volumes:
+  database_data:

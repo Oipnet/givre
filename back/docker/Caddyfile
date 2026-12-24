@@ -1,0 +1,25 @@
+{
+	skip_install_trust
+	frankenphp {
+		{$FRANKENPHP_CONFIG}
+	}
+}
+
+# Entrée publique : tout va au serveur Nuxt.
+# Avec un nom de domaine, Caddy obtient et renouvelle le certificat HTTPS.
+{$SERVER_NAME:http://localhost} {
+	encode zstd br gzip
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+	reverse_proxy {$FRONT_UPSTREAM:front:3000}
+}
+
+# API Symfony : réservée au serveur Nuxt, ce port n'est jamais publié en production.
+http://:8080 {
+	root /app/public
+	encode zstd br gzip
+	php_server
+}

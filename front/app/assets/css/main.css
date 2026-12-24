@@ -1,0 +1,44 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Lexend Variable", system-ui, sans-serif;
+  --color-fond: #ffffff;
+  --color-encre: #071F33;
+  --color-discret: #46606F;
+  --color-tiroir: #DDEEF9;
+  --color-poignee: #BBDBEF;
+  --color-touche: #ffffff;
+  --color-touche-encre: #0A3FB0;
+  --color-entete: #0B47C9;
+  --color-entete-encre: #ffffff;
+  --color-onglet: #0A3AA6;
+  --color-action: #0B47C9;
+  --color-action-encre: #ffffff;
+  --color-bientot: #FFC22E;
+  --color-bientot-encre: #2B1D00;
+  --color-depasse: #B81429;
+  --color-depasse-encre: #ffffff;
+  --color-trait: #C9DCE8;
+  --color-camera: #0A141B;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --color-fond: #06141F;
+    --color-encre: #EAF6FF;
+    --color-discret: #9DB8C8;
+    --color-tiroir: #0F2A3D;
+    --color-poignee: #1F4661;
+    --color-touche: #1B435E;
+    --color-touche-encre: #D5EEFF;
+    --color-entete: #0A2C73;
+    --color-onglet: #071F54;
+    --color-action: #9AD4FF;
+    --color-action-encre: #04233A;
+    --color-depasse: #FF8B8F;
+    --color-depasse-encre: #36000A;
+    --color-trait: #24465C;
+    --color-camera: #03090D;
+  }
+}

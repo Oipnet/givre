@@ -1,0 +1,33 @@
+# Production : docker compose --env-file .env.prod -f compose.yaml -f compose.prod.yaml up -d --build
+services:
+  app:
+    build:
+      target: prod
+    restart: unless-stopped
+    environment:
+      SERVER_NAME: ${SERVER_NAME:?Indiquer le nom de domaine}
+      APP_SECRET: ${APP_SECRET:?Générer un secret}
+      DATABASE_URL: postgresql://givre:${POSTGRES_PASSWORD:?Générer un mot de passe}@database:5432/givre?serverVersion=18&charset=utf8
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+
+  front:
+    build:
+      target: prod
+    restart: unless-stopped
+
+  database:
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: givre
+      POSTGRES_USER: givre
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+
+volumes:
+  caddy_data:
+  caddy_config:
