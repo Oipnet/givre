@@ -1,0 +1,30 @@
+import type { APIRequestContext, Page } from '@playwright/test'
+import { expect } from '@playwright/test'
+
+const MAILPIT_URL = process.env.MAILPIT_URL ?? 'http://localhost:8025'
+export const PASSWORD = 'un mot de passe solide'
+
+export const newEmail = () => `camille-${crypto.randomUUID()}@example.com`
+
+/** Attend le dernier email envoyé à cette adresse et rend le lien qu'il contient, sans l'origine. */
+export async function readLink(request: APIRequestContext, email: string) {
+  const inbox = `${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`
+  let id = ''
+  await expect(async () => {
+    id = (await (await request.get(inbox)).json()).messages[0].ID
+  }).toPass({ timeout: 10_000 })
+
+  const { Text: text } = await (await request.get(`${MAILPIT_URL}/api/v1/message/${id}`)).json()
+  const url = new URL(/https?:\S+/.exec(text)![0])
+  return url.pathname + url.hash
+}
+
+/** Remplit l'inscription affichée et l'envoie. */
+export async function fillRegistration(page: Page, email: string, firstName = 'Camille') {
+  await page.getByRole('textbox', { name: 'Votre prénom' }).fill(firstName)
+  await page.getByRole('textbox', { name: 'Votre email' }).fill(email)
+  await page.getByRole('switch', { name: 'Choisir un mot de passe' }).click()
+  await page.getByLabel('Votre mot de passe').fill(PASSWORD)
+  await page.getByRole('button', { name: 'Créer mon compte' }).click()
+  await expect(page.getByRole('heading', { name: 'Regardez vos emails' })).toBeVisible()
+}

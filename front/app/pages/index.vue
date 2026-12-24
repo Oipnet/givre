@@ -7,7 +7,16 @@ const { pending, errors, submit } = useSubmission(logout)
 <template>
   <UxEcran>
     <template #entete>
-      <UxEntete titre="Givre" />
+      <UxEntete titre="Givre">
+        <template #actions>
+          <UxBoutonIcone
+            icone="foyer"
+            libelle="Notre foyer"
+            variante="entete"
+            vers="/foyer"
+          />
+        </template>
+      </UxEntete>
     </template>
 
     <template v-if="account">

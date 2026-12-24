@@ -26,7 +26,7 @@ final readonly class MagicLinkRequestProcessor implements ProcessorInterface
     {
         $email = EmailNormalizer::normalize($data->email);
         $this->throttler->countEmail($email);
-        $this->magicLinks->sendLoginLink($email);
+        $this->magicLinks->sendLoginLink($email, $data->invitation);
 
         return null;
     }

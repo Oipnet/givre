@@ -1,32 +1,5 @@
-import type { APIRequestContext, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-
-const MAILPIT_URL = process.env.MAILPIT_URL ?? 'http://localhost:8025'
-const PASSWORD = 'un mot de passe solide'
-
-const newEmail = () => `camille-${crypto.randomUUID()}@example.com`
-
-async function readLink(request: APIRequestContext, email: string) {
-  const inbox = `${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`
-  let id = ''
-  await expect(async () => {
-    id = (await (await request.get(inbox)).json()).messages[0].ID
-  }).toPass({ timeout: 10_000 })
-
-  const { Text: text } = await (await request.get(`${MAILPIT_URL}/api/v1/message/${id}`)).json()
-  const url = new URL(/https?:\S+/.exec(text)![0])
-  return url.pathname + url.hash
-}
-
-async function register(page: Page, email: string) {
-  await page.goto('/inscription')
-  await page.getByRole('textbox', { name: 'Votre prénom' }).fill('Camille')
-  await page.getByRole('textbox', { name: 'Votre email' }).fill(email)
-  await page.getByRole('switch', { name: 'Choisir un mot de passe' }).click()
-  await page.getByLabel('Votre mot de passe').fill(PASSWORD)
-  await page.getByRole('button', { name: 'Créer mon compte' }).click()
-  await expect(page.getByRole('heading', { name: 'Regardez vos emails' })).toBeVisible()
-}
+import { fillRegistration, newEmail, PASSWORD, readLink } from './helpers'
 
 test('sans connexion, l’accueil mène à la connexion, et tout passe par le serveur Nuxt', async ({ page, baseURL }) => {
   const origins = new Set<string>()
@@ -41,7 +14,8 @@ test('sans connexion, l’accueil mène à la connexion, et tout passe par le se
 
 test('s’inscrire, rester connecté, se déconnecter, revenir avec le mot de passe', async ({ page, request }) => {
   const email = newEmail()
-  await register(page, email)
+  await page.goto('/inscription')
+  await fillRegistration(page, email)
   const link = await readLink(request, email)
   await page.goto(link)
   await expect(page.getByRole('heading', { name: 'Bonjour Camille' })).toBeVisible()

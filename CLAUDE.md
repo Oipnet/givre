@@ -67,6 +67,8 @@ Une page charge ses données par un composable (`app/composables/`). Les types �
 - Symfony donne un JWT de 15 minutes et un jeton de renouvellement de 180 jours, prolongé à chaque usage et révoqué à la déconnexion. Le serveur Nuxt les garde dans des cookies `httpOnly` et renouvelle le JWT tout seul.
 - Le jeton de renouvellement ne change pas à chaque usage : une réponse perdue déconnecterait l'appareil.
 - L'inscription et la demande de lien répondent toujours pareil, et un email part dans tous les cas : seul cet email dit si un compte existe. Garder cette règle dans tout nouveau message d'erreur.
+- Une invitation dure 7 jours et sert une fois. Son jeton n'est rendu qu'à la création ; il reste après le « # » des adresses et suit la personne jusque dans l'email de connexion (`app/lib/invitation.ts`, `MagicLinkManager`).
+- Une action réservée au propriétaire du foyer porte `security: is_granted("HOUSEHOLD_OWNER", object)` (`HouseholdOwnerVoter`).
 - `server/middleware/same-origin.ts` refuse une modification demandée par un autre site.
 
 ## Langue et noms

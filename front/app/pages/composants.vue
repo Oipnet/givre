@@ -181,6 +181,30 @@ function sortirSteak() {
     </UxPile>
 
     <UxTexte niveau="section">
+      Foyer
+    </UxTexte>
+    <UxCarte titre="Membres">
+      <UxLigne
+        titre="Arnaud"
+        detail="Propriétaire (vous)"
+        pastille
+      />
+      <UxLigne
+        titre="Camille"
+        detail="Membre"
+        pastille
+        action="Retirer"
+        confirmation="Retirer Camille du foyer ?"
+      />
+      <UxPartage
+        libelle="Lien à envoyer"
+        lien="https://givre.example/invitation#exemple"
+        message="Rejoins notre foyer sur Givre."
+        aide="Pour une seule personne."
+      />
+    </UxCarte>
+
+    <UxTexte niveau="section">
       Connexion
     </UxTexte>
     <UxCouverture

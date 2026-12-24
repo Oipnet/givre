@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import { afterLogin, readInvitation, withInvitation } from '~/lib/invitation'
+
+/** Présente si la personne vient du lien d'une invitation. */
+const invitation = readInvitation(useRoute().hash)
+
 const email = ref('')
 const password = ref('')
 const withPassword = ref(false)
@@ -7,10 +12,10 @@ const linkSent = ref(false)
 const { pending, errors, submit } = useSubmission(async () => {
   if (withPassword.value) {
     await $fetch('/api/auth/login', { method: 'POST', body: { email: email.value, password: password.value } })
-    await navigateTo('/', { replace: true })
+    await navigateTo(afterLogin(invitation), { replace: true })
   }
   else {
-    await $fetch('/api/auth/magic-link', { method: 'POST', body: { email: email.value } })
+    await $fetch('/api/auth/magic-link', { method: 'POST', body: { email: email.value, invitation } })
     linkSent.value = true
   }
 })
@@ -70,7 +75,7 @@ function toggleMethod() {
         </UxBouton>
         <UxBouton
           variante="discret"
-          vers="/inscription"
+          :vers="withInvitation('/inscription', invitation)"
         >
           Créer un compte
         </UxBouton>
