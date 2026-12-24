@@ -2,7 +2,7 @@
 /**
  * Cadre d'un écran. Emplacements :
  * - `entete` : un UxEntete ;
- * - `message` : un UxAnnulation, affiché au-dessus du pied ;
+ * - `message` : un UxAnnulation, affiché au-dessus du pied. Il décide lui-même quand il reçoit les appuis ;
  * - `pied` : l'action principale ou un UxBarreAction, toujours visible en bas.
  *
  * Sur téléphone, une seule colonne. `disposition` règle l'affichage sur grand écran :
@@ -50,7 +50,7 @@ const CLASSES = {
       <slot />
     </main>
     <div class="sticky bottom-0 z-10 moities:static moities:col-start-2 moities:row-start-3">
-      <div class="absolute inset-x-3 bottom-full mb-2 lg:mx-auto lg:mb-6 lg:max-w-lg">
+      <div class="pointer-events-none absolute inset-x-3 bottom-full mb-2 lg:mx-auto lg:mb-6 lg:max-w-lg">
         <slot name="message" />
       </div>
       <div

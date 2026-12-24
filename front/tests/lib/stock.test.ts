@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deadline, stockByCompartment } from '../../app/lib/stock'
+import { applyMovement, deadline, stockByCompartment } from '../../app/lib/stock'
 import type { Item } from '../../shared/types/item'
 
 describe('deadline', () => {
@@ -20,20 +20,36 @@ describe('deadline', () => {
   })
 })
 
-describe('stockByCompartment', () => {
-  const item = (name: string, compartmentId: string, bestBefore: string, quantity = 1): Item => ({
-    id: name,
-    compartmentId,
-    name,
-    category: 'other',
-    frozenOn: '2026-12-01',
-    bestBefore,
-    bestBeforeManual: false,
-    weight: null,
-    addedBy: null,
-    quantity,
-    balance: quantity,
+const item = (name: string, compartmentId: string, bestBefore: string, quantity = 1): Item => ({
+  id: name,
+  compartmentId,
+  name,
+  category: 'other',
+  frozenOn: '2026-12-01',
+  bestBefore,
+  bestBeforeManual: false,
+  weight: null,
+  addedBy: null,
+  quantity,
+  balance: quantity,
+})
+
+describe('applyMovement', () => {
+  const stock = [item('Steaks', 'haut', '2027-01-03', 2), item('Soupe', 'haut', '2027-01-03', 5)]
+  const steaks = (items: Item[]) => items.map(({ quantity, balance }) => [quantity, balance])[0]
+
+  it('ne change que l’article sorti', () => {
+    expect(applyMovement(stock, 'Steaks', -1).map(({ quantity }) => quantity)).toEqual([1, 5])
   })
+
+  it('garde la somme exacte sous zéro, comme le serveur', () => {
+    const below = applyMovement(stock, 'Steaks', -3)
+    expect(steaks(below)).toEqual([0, -1])
+    expect(steaks(applyMovement(below, 'Steaks', 3))).toEqual([2, 2])
+  })
+})
+
+describe('stockByCompartment', () => {
   const names = (items: Item[]) =>
     Object.fromEntries([...stockByCompartment(items)].map(([id, content]) => [id, content.map(({ name }) => name)]))
 
@@ -48,5 +64,10 @@ describe('stockByCompartment', () => {
 
   it('laisse de côté les articles à zéro', () => {
     expect(names([item('Lasagnes', 'haut', '2027-01-03', 0)])).toEqual({})
+  })
+
+  it('garde à sa place l’article qui vient de tomber à zéro', () => {
+    const items = [item('Soupe', 'haut', '2027-02-01', 0), item('Lasagnes', 'haut', '2027-01-03'), item('Pain', 'haut', '2027-03-01')]
+    expect(stockByCompartment(items, 'Soupe').get('haut')?.map(({ name }) => name)).toEqual(['Lasagnes', 'Soupe', 'Pain'])
   })
 })

@@ -1,6 +1,11 @@
 import type { Draft } from '~/lib/draft'
 import { toNewItem } from '~/lib/draft'
+import { applyMovement } from '~/lib/stock'
 import { uuidv7 } from '~/lib/uuid'
+
+/** Les mouvements dont la réponse n'est pas arrivée, et le nombre de mouvements faits depuis l'ouverture. */
+const sending = new Set<Promise<void>>()
+let started = 0
 
 /**
  * Les articles du foyer courant, y compris ceux dont le stock est à zéro. `undefined` tant qu'ils ne sont pas chargés.
@@ -9,15 +14,47 @@ export function useItems() {
   const { household } = useHousehold()
   const items = useState<Item[] | undefined>('items', () => undefined)
 
+  /** Une liste lue pendant un mouvement peut l'ignorer : elle est relue, sinon le stock affiché reviendrait en arrière. */
   async function load() {
-    if (!household.value) throw new Error('Aucun foyer chargé.')
-    items.value = await $fetch<Item[]>(`/api/households/${household.value.id}/items`)
+    let seen: number
+    let loaded: Item[]
+    do {
+      while (sending.size) await Promise.allSettled(sending)
+      if (!household.value) throw new Error('Aucun foyer chargé.')
+      seen = started
+      loaded = await $fetch<Item[]>(`/api/households/${household.value.id}/items`)
+    } while (seen !== started)
+    items.value = loaded
   }
 
-  /** Change le stock d'un article. `id` identifie le mouvement si la demande est renvoyée. */
-  async function move(itemId: string, type: NewMovement['type'], quantity: number, id = uuidv7()) {
+  function apply(itemId: string, quantity: number) {
+    if (items.value) items.value = applyMovement(items.value, itemId, quantity)
+  }
+
+  /**
+   * Change le stock d'un article, à l'écran tout de suite, puis sur le serveur. En cas d'échec, l'écran revient en arrière.
+   * `id` identifie le mouvement si la demande est renvoyée. `after` est un mouvement sans lequel celui-ci n'a pas lieu.
+   */
+  function move(itemId: string, type: NewMovement['type'], quantity: number, id = uuidv7(), after?: Promise<void>) {
     const body: NewMovement = { id, itemId, type, quantity, occurredAt: new Date().toISOString(), device: deviceId() }
-    await $fetch('/api/movements', { method: 'POST', body })
+
+    async function send() {
+      try {
+        await after
+        // Sans risque de compter deux fois : le serveur reconnaît l'identifiant.
+        await $fetch('/api/movements', { method: 'POST', body, retry: 2, retryDelay: 500 })
+      }
+      catch (error) {
+        apply(itemId, -quantity)
+        throw error
+      }
+    }
+
+    started++
+    apply(itemId, quantity)
+    const sent = send().finally(() => sending.delete(sent))
+    sending.add(sent)
+    return sent
   }
 
   /**

@@ -1,4 +1,5 @@
 import type { APIRequestContext, Page } from '@playwright/test'
+import type { Item } from '../shared/types/item'
 import { expect } from '@playwright/test'
 
 const MAILPIT_URL = process.env.MAILPIT_URL ?? 'http://localhost:8025'
@@ -48,4 +49,10 @@ export async function signUpWithFreezers(page: Page, freezers: string[]) {
   await page.getByRole('button', { name: 'Ouvrir Givre' }).click()
   await expect(page).toHaveURL('/')
   return email
+}
+
+/** Les articles du foyer, tels que le serveur les a enregistrés. */
+export async function readItems(page: Page): Promise<Item[]> {
+  const [household] = await (await page.request.get('/api/households')).json()
+  return (await page.request.get(`/api/households/${household.id}/items`)).json()
 }
