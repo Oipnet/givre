@@ -18,6 +18,8 @@ Le premier démarrage installe les dépendances et prend quelques minutes.
 - Emails envoyés par l'appli, dont les liens de connexion : <http://localhost:8025>
 - Documentation de l'API : <http://localhost:8081/api/docs>
 
+Si un de ces ports est déjà pris, copier `.env.example` en `.env` et y changer les ports, puis relancer. Les liens des emails suivent le port de l'application.
+
 Les commandes de contrôle et les conventions sont dans [CLAUDE.md](CLAUDE.md).
 
 ## Mettre en production

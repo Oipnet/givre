@@ -1,16 +1,17 @@
 # Développement : chargé tout seul par « docker compose up ».
+# Les ports se règlent dans .env (modèle : .env.example), sans modifier ce fichier.
 services:
   app:
     build:
       target: dev
     environment:
       SERVER_NAME: ':80'
-      DEFAULT_URI: http://localhost:8080
+      DEFAULT_URI: http://localhost:${APP_PORT:-8080}
       MAILER_DSN: smtp://mailpit:1025
     ports:
-      - '8080:80'
+      - '${APP_PORT:-8080}:80'
       # API et sa documentation, sur cette machine seulement.
-      - '127.0.0.1:8081:8080'
+      - '127.0.0.1:${API_PORT:-8081}:8080'
     volumes:
       - ./back:/app
 
@@ -25,7 +26,7 @@ services:
   mailpit:
     image: axllent/mailpit:v1
     ports:
-      - '127.0.0.1:8025:8025'
+      - '127.0.0.1:${MAILPIT_PORT:-8025}:8025'
 
   database:
     environment:
@@ -33,7 +34,7 @@ services:
       POSTGRES_USER: app
       POSTGRES_PASSWORD: app
     ports:
-      - '127.0.0.1:5432:5432'
+      - '127.0.0.1:${DATABASE_PORT:-5432}:5432'
 
 volumes:
   front_node_modules:
