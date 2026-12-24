@@ -25,10 +25,10 @@ const count = (items: readonly Item[]) => items.reduce((total, { quantity }) => 
  * Un article en stock répond par son nom, ou par sa catégorie écrite en entier : « poisson » trouve le saumon,
  * mais « pain » ne trouve pas les croissants.
  */
-function searchStock(items: readonly Item[], query: string): Item[] {
+function searchStock(items: readonly Item[], query: string, keptId?: string): Item[] {
   return items
-    .filter(({ name, category, quantity }) =>
-      quantity > 0 && (!normalize(query) || matches(name, query) || sameWords(categoryNames[category], query)))
+    .filter(({ id, name, category, quantity }) =>
+      (quantity > 0 || id === keptId) && (!normalize(query) || matches(name, query) || sameWords(categoryNames[category], query)))
     .sort(byDeadline)
 }
 
@@ -39,27 +39,31 @@ export function availableFilters(items: readonly Item[], chosen: Filter): Filter
     .filter(filter => filter === 'all' || filter === 'soon' || filter === chosen || stock.some(item => passes(item, filter)))
 }
 
-/** Ce qu'il reste, le plus urgent en premier, et la réponse à « est-ce qu'on en a ? ». */
-export function askStock(items: readonly Item[], query: string, filter: Filter, now?: string): { found: Item[], answer: Answer } {
-  const matching = searchStock(items, query)
+/**
+ * Ce qu'il reste, le plus urgent en premier, et la réponse à « est-ce qu'on en a ? ».
+ * L'article `keptId` reste à sa place même à zéro, mais ne compte pas dans la réponse.
+ */
+export function askStock(items: readonly Item[], query: string, filter: Filter, keptId?: string, now?: string): { found: Item[], answer: Answer } {
+  const matching = searchStock(items, query, keptId)
   const found = matching.filter(item => passes(item, filter, now))
+  const left = count(found)
   const asked = normalize(query) !== ''
   return { found, answer: { titre: title(), sousTitre: subtitle() } }
 
   function title() {
     if (!asked) return filter === 'all' ? 'Tout le stock' : filterNames[filter]
-    if (found.length) return `Oui, il en reste ${count(found)}`
+    if (left) return `Oui, il en reste ${left}`
     // Le filtre cache peut-être ce qui est cherché : répondre « non » ferait racheter.
-    return matching.length ? `Rien dans « ${filterNames[filter]} »` : 'Non, il n’y en a plus'
+    return count(matching) ? `Rien dans « ${filterNames[filter]} »` : 'Non, il n’y en a plus'
   }
 
   function subtitle() {
-    if (!found.length) {
-      if (matching.length) return asked ? `Il en reste ${count(matching)} hors de ce filtre.` : 'Rien pour le moment.'
+    if (!left) {
+      if (count(matching)) return asked ? `Il en reste ${count(matching)} hors de ce filtre.` : 'Rien pour le moment.'
       return 'Vous pouvez l’ajouter ici.'
     }
     if (asked || filter !== 'all') return 'Le plus urgent est en premier.'
-    const soon = found.filter(item => isSoon(item, now)).length
+    const soon = found.filter(item => item.quantity > 0 && isSoon(item, now)).length
     if (!soon) return 'Rien à finir en priorité.'
     return soon === 1 ? '1 article à finir en priorité.' : `${soon} articles à finir en priorité.`
   }

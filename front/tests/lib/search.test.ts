@@ -26,8 +26,8 @@ const stock = [
   item('Pavés de saumon', 'fish', '2026-12-20', 2),
   item('Croissants', 'bread', '2027-02-01', 6),
 ]
-const ask = (query: string, filter: Parameters<typeof askStock>[2] = 'all', items = stock) => {
-  const { found, answer } = askStock(items, query, filter, NOW)
+const ask = (query: string, filter: Parameters<typeof askStock>[2] = 'all', items = stock, keptId?: string) => {
+  const { found, answer } = askStock(items, query, filter, keptId, NOW)
   return [found.map(({ name }) => name), answer.titre, answer.sousTitre]
 }
 
@@ -43,6 +43,13 @@ describe('askStock', () => {
   it('trouve une catégorie écrite en entier, sans confondre le pain et les croissants', () => {
     expect(ask('poissons')[0]).toEqual(['Pavés de saumon'])
     expect(ask('pain')).toEqual([[], 'Non, il n’y en a plus', 'Vous pouvez l’ajouter ici.'])
+  })
+
+  it('garde la ligne d’un article qui vient de tomber à zéro, sans le compter', () => {
+    const last = [item('Pain', 'bread', '2026-12-26', 0)]
+    expect(ask('pain', 'all', last, 'Pain')).toEqual([['Pain'], 'Non, il n’y en a plus', 'Vous pouvez l’ajouter ici.'])
+    expect(ask('poulet', 'all', stock, 'Nuggets de poulet').slice(0, 2))
+      .toEqual([['Nuggets de poulet', 'Blancs de poulet', 'Poulet entier'], 'Oui, il en reste 6'])
   })
 
   it('montre tout le stock sans texte, et compte ce qui presse', () => {
