@@ -3,13 +3,13 @@
 const { lien, message } = defineProps<{
   libelle: string
   lien: string
-  /** Texte joint au lien dans l'appli choisie. */
-  message: string
+  /** Texte joint au lien dans l'appli choisie. Sans lui, le lien est seulement copié. */
+  message?: string
   aide?: string
 }>()
 
 // En HTTP sur le réseau local, le navigateur ne propose ni l'un ni l'autre.
-const partageable = 'share' in navigator
+const partageable = message !== undefined && 'share' in navigator
 const copiable = 'clipboard' in navigator
 
 const champ = useTemplateRef('champ')

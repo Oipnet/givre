@@ -66,6 +66,14 @@ Sur grand écran, l'accueil ouvre la fiche (`/?produit=…`) et le rangement (`/
 
 Une page charge ses données par un composable (`app/composables/`). Les types échangés entre `server/` et `app/` sont dans `shared/types/`.
 
+## Application installée
+
+- `@vite-pwa/nuxt` (bloc `pwa` de `nuxt.config.ts`) écrit le manifeste et le service worker. **Le service worker ne garde que l'appli** : page, scripts, styles, police, icônes. Il ne touche jamais à `/api/` : les données hors ligne vont dans IndexedDB.
+- Une nouvelle version ne s'applique jamais seule : `useAppUpdate()` l'annonce sur l'accueil, où rien n'est en cours de saisie, et recharge quand la personne touche « Mettre à jour ». Un téléphone peut donc garder un ancien front plusieurs jours : une route de `server/` doit continuer à le servir.
+- Le service worker n'existe pas avec `nuxt dev`, et demande HTTPS, sauf sur `localhost`. Pour l'essayer, voir « Essayer l'appli installée » dans le README.
+- Sur iPhone, l'appli installée ne partage pas les cookies de Safari, où s'ouvrent les liens des emails. `/connexion/lien` propose donc d'y copier le lien, à coller dans l'appli (`UxLienEnvoye`). `isIphoneApp()` et `isIphoneBrowser()` (`app/utils/device.ts`) font la différence.
+- Les PNG de `public/icones/` sont des rendus de `givre.svg` : les refaire si le dessin change.
+
 ## Règles du back
 
 - Tout est fermé par défaut : une route publique se déclare dans `access_control` (`config/packages/security.yaml`).
