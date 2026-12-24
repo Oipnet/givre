@@ -56,6 +56,10 @@ Une page charge ses données par un composable (`app/composables/`). Les types �
 - Les ressources de l'API sont dans `src/ApiResource/` ou `src/Entity/`, leurs providers et processors dans `src/State/`.
 - Une création sous un parent (`POST /households/{householdId}/freezers`) prend `ParentProvider` comme provider : un parent d'un autre foyer répond 404. Son corps est une classe `New…` de `src/ApiResource/`.
 - Un congélateur a toujours au moins un emplacement, et un article se range dans un emplacement. `Positioned` gère l'ordre : `PATCH {"position": n}`.
+- **Le stock est la somme des mouvements**, dont la quantité est signée (sortie : -1). Il n'est enregistré nulle part et ne se modifie qu'avec `POST /movements`. `StockReader` le calcule pour une liste d'articles en une requête.
+- Une sortie qui dépasse le stock est acceptée, car elle a pu avoir lieu hors ligne. L'article montre alors `quantity` à 0, et `balance` garde la somme exacte, négative. Une correction vaut « quantité comptée - `balance` ».
+- Un article et un mouvement sont créés avec un UUID v7 choisi par le client. `ReplayableCreation` rend la donnée déjà créée quand la même demande revient, et 409 si l'identifiant sert à autre chose. L'utiliser pour toute création que le client peut renvoyer.
+- La date limite est calculée dans `front/app/lib/` ; l'API l'enregistre, avec `bestBeforeManual` si elle a été saisie à la main.
 - L'API parle JSON ; les erreurs suivent `application/problem+json`, et leur `detail` peut être montré à l'utilisateur : l'écrire en français.
 - Les tests de l'API étendent `App\Tests\ApiTestCase` et utilisent `createApiClient()`. Chaque test est annulé en base par une transaction.
 - `back/AGENTS.md` vient de la recette Symfony. Il reste utile pour les conventions de Symfony 8.2, sauf les commandes `symfony …`, remplacées ici par `docker compose exec app`, et la langue, fixée ci-dessous.
