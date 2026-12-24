@@ -4,9 +4,9 @@ const { message } = useHealth()
 
 <template>
   <UxEcran>
-    <UxTexte niveau="titre">
-      Givre
-    </UxTexte>
+    <template #entete>
+      <UxEntete titre="Givre" />
+    </template>
     <UxTexte>L’inventaire de nos congélateurs.</UxTexte>
     <UxTexte niveau="discret">
       {{ message }}

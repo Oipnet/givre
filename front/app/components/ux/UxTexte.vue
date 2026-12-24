@@ -1,10 +1,11 @@
 <script setup lang="ts">
 const { niveau = 'corps' } = defineProps<{
-  niveau?: 'titre' | 'corps' | 'discret'
+  niveau?: 'titre' | 'section' | 'corps' | 'discret'
 }>()
 
 const styles = {
-  titre: { balise: 'h1', classe: 'text-3xl font-semibold' },
+  titre: { balise: 'h1', classe: 'text-3xl leading-tight font-bold tracking-tight' },
+  section: { balise: 'h2', classe: 'text-xl font-semibold' },
   corps: { balise: 'p', classe: 'text-lg' },
   discret: { balise: 'p', classe: 'text-base text-discret' },
 } as const

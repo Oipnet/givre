@@ -1,0 +1,19 @@
+/** Tracés des icônes, dessinés au trait dans un carré de 24 × 24. */
+export const ICONES = {
+  cloche: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4',
+  fermer: 'M6 6l12 12M18 6L6 18',
+  foyer: 'M4 11l8-7 8 7v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM10 20v-6h4v6',
+  horsLigne: 'M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5-2.7M19 13a10 10 0 0 0-3-2M2 9a15 15 0 0 1 4-2.6M22 9A15 15 0 0 0 10.5 5',
+  imprimer: 'M7 9V4h10v5M7 17H4v-7h16v7h-3M7 14h10v6H7z',
+  micro: 'M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v3',
+  moins: 'M5 12h14',
+  partager: 'M12 15V4M8 7l4-4 4 4M6 11H5v9h14v-9h-1',
+  plus: 'M12 5v14M5 12h14',
+  retour: 'M15 5l-7 7 7 7',
+  scanner: 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8v8M11 8v8M13.5 8v8M16 8v8',
+  semaine: 'M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4',
+  suivant: 'M9 5l7 7-7 7',
+  valider: 'M5 12.5l5 5L19.5 7',
+} as const
+
+export type NomIcone = keyof typeof ICONES
