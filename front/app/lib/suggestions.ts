@@ -26,6 +26,19 @@ export interface Suggestion {
   quantity: number
 }
 
+const UNITS = /^(?:g|gr|kg|ml|cl|l|litres?|grammes?|kilos?)(?=\W|$)/i
+
+/**
+ * Lit un nombre écrit devant le nom : « 6 steaks » ou « 6 x steaks » demande six unités.
+ * « 2 kg de viande » reste un nom : ce nombre est un poids.
+ */
+export function readQuantity(text: string): { name: string, quantity: number } {
+  const [, digits, name] = /^\s*(\d{1,2})(?:\s*[x×])?(?:\s+(.*))?$/i.exec(text) ?? []
+  const quantity = Number(digits)
+  if (!quantity || UNITS.test(name ?? '')) return { name: text.trim(), quantity: 1 }
+  return { name: (name ?? '').trim(), quantity }
+}
+
 /** Ce que le foyer a déjà rangé et où il peut ranger. */
 export interface Stock {
   items: readonly Item[]

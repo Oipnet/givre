@@ -3,6 +3,7 @@ import { categoryNames } from '~/lib/categories'
 import { longDate } from '~/lib/dates'
 import type { Draft } from '~/lib/draft'
 import { draftBestBefore, draftErrors, ITEM_NAME_MAX_LENGTH, MAX_QUANTITY, newDraft } from '~/lib/draft'
+import { lineOf } from '~/lib/stock'
 import { describeProduct } from '~/lib/suggestions'
 
 /** Vérifier un produit, puis le ranger. Tout est deviné d'avance : un appui suffit pour un produit connu. */
@@ -12,6 +13,7 @@ const categoryOptions = categories.map(category => ({ valeur: category, libelle:
 
 const route = useRoute()
 const name = computed(() => String(route.query.nom ?? ''))
+const asked = computed(() => Number(route.query.quantite) > 1 ? `${route.query.quantite} ${name.value}` : name.value)
 
 const { household } = useHousehold()
 const { freezers, load: loadFreezers } = useFreezers()
@@ -22,7 +24,7 @@ const draft = ref<Draft>()
 const loading = useSubmission(async () => {
   // Venu de l'accueil, tout est déjà là.
   await Promise.all([freezers.value ?? loadFreezers(), items.value ?? loadItems()])
-  draft.value = newDraft(describeProduct(name.value, { items: items.value ?? [], freezers: freezers.value ?? [] }))
+  draft.value = newDraft(describeProduct(name.value, { items: items.value ?? [], freezers: freezers.value ?? [] }), Number(route.query.quantite))
 })
 onMounted(() => household.value && loading.submit())
 
@@ -55,12 +57,14 @@ const saving = useSubmission(async () => {
   await add(draft.value)
   chosenFreezer.value = freezerId.value
   const compartment = freezer.value?.compartments.find(({ id }) => id === compartmentId)
-  offer(`Rangé dans ${compartment?.name} : ${quantity} × ${name.trim()}`, async () => {
+  // Le produit est enregistré : une panne ici ne doit pas inviter à recommencer.
+  await loadItems().catch(() => {})
+  // Un même produit déjà dans ce tiroir se cumule : le message dit le total.
+  const total = lineOf(items.value ?? [], itemId)?.quantity ?? quantity
+  offer(`Rangé dans ${compartment?.name} : ${quantity} × ${name.trim()}${total > quantity ? `, ${total} en tout` : ''}`, async () => {
     await move(itemId, 'correction', -quantity)
     await loadItems()
   })
-  // Le produit est enregistré : une panne ici ne doit pas inviter à recommencer.
-  await loadItems().catch(() => {})
   await navigateTo('/', { replace: true })
 })
 const failure = computed(() => saving.errors.value.message
@@ -73,7 +77,7 @@ const failure = computed(() => saving.errors.value.message
     <template #entete>
       <UxEntete
         titre="C’est bien ça&nbsp;?"
-        :retour="{ path: '/', query: { q: name } }"
+        :retour="{ path: '/', query: { q: asked } }"
       />
     </template>
 

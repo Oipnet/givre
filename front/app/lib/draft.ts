@@ -23,14 +23,14 @@ export const ITEM_NAME_MAX_LENGTH = 120
 export const MAX_QUANTITY = 99
 const MAX_WEIGHT = 100_000
 
-export function newDraft({ name, category, compartmentId = '' }: Suggestion): Draft {
+export function newDraft({ name, category, compartmentId = '' }: Suggestion, quantity = 1): Draft {
   return {
     itemId: uuidv7(),
     entryId: uuidv7(),
     name,
     category,
     compartmentId,
-    quantity: 1,
+    quantity: Math.min(Math.max(1, Math.trunc(quantity) || 1), MAX_QUANTITY),
     weight: '',
     frozenOn: today(),
     manualBestBefore: '',

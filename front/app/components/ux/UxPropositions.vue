@@ -6,6 +6,8 @@
 defineProps<{
   libelle: string
   propositions: readonly { nom: string, detail: string }[]
+  /** Nombre d'unités demandé, montré devant chaque nom à partir de deux. */
+  quantite?: number
 }>()
 
 const emit = defineEmits<{ choisir: [nom: string] }>()
@@ -31,7 +33,7 @@ const emit = defineEmits<{ choisir: [nom: string] }>()
           class="shrink-0 text-touche-encre"
         />
         <span class="min-w-0">
-          <span class="block text-lg leading-tight font-semibold wrap-break-word">{{ nom }}</span>
+          <span class="block text-lg leading-tight font-semibold wrap-break-word">{{ quantite && quantite > 1 ? `${quantite} × ${nom}` : nom }}</span>
           <span class="mt-0.5 block text-sm text-discret">{{ detail }}</span>
         </span>
       </button>

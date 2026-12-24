@@ -4,7 +4,7 @@ import type { Filter } from '~/lib/search'
 import type { Suggestion } from '~/lib/suggestions'
 import { askStock, availableFilters, filterNames, isFilter } from '~/lib/search'
 import { deadline, stockByCompartment } from '~/lib/stock'
-import { placeName, suggestProducts, writtenProduct } from '~/lib/suggestions'
+import { placeName, readQuantity, suggestProducts, writtenProduct } from '~/lib/suggestions'
 
 /**
  * Le congélateur choisi, comme si on ouvrait la porte : ses tiroirs et ce qu'ils contiennent.
@@ -46,6 +46,8 @@ const leaving = useSubmission(logout)
 const route = useRoute()
 const searching = computed(() => route.query.q !== undefined)
 const query = ref(String(route.query.q ?? ''))
+// « 6 steaks » cherche les steaks, et en propose six à ranger.
+const asked = computed(() => readQuantity(query.value))
 const filter = ref<Filter>(isFilter(route.query.filtre) ? route.query.filtre : 'all')
 watch(searching, (open) => {
   if (open) return
@@ -57,8 +59,8 @@ const search = () => searching.value || navigateTo({ query: { q: '' } })
 const closeSearch = () => navigateTo('/', { replace: true })
 
 // Tant que les articles ne sont pas chargés, pas de réponse : « il n'y en a plus » serait faux.
-const result = computed(() => items.value && askStock(items.value, query.value, filter.value))
-const writing = computed(() => query.value.trim() !== '')
+const result = computed(() => items.value && askStock(items.value, asked.value.name, filter.value))
+const writing = computed(() => asked.value.name !== '')
 const hasStock = computed(() => items.value?.some(({ quantity }) => quantity > 0) ?? false)
 const filters = computed(() => availableFilters(items.value ?? [], filter.value)
   .map(valeur => ({ valeur, libelle: filterNames[valeur] })))
@@ -67,8 +69,8 @@ const suggestions = computed(() => {
   // Un filtre seul sert à regarder le stock, pas à ajouter.
   if (!writing.value && filter.value !== 'all') return []
   const stock = { items: items.value ?? [], freezers: freezers.value ?? [] }
-  const known = suggestProducts(query.value, stock)
-  const written = writtenProduct(query.value, known, stock)
+  const known = suggestProducts(asked.value.name, stock)
+  const written = writtenProduct(asked.value.name, known, stock)
   return written ? [...known, written] : known
 })
 
@@ -82,7 +84,7 @@ const propositions = computed(() => suggestions.value.map(suggestion => ({ nom: 
 async function choose(nom: string) {
   // Le bouton « retour » du téléphone retrouve la recherche telle quelle.
   await navigateTo({ query: { q: query.value, filtre: filter.value === 'all' ? undefined : filter.value } }, { replace: true })
-  await navigateTo({ path: '/ajouter', query: { nom } })
+  await navigateTo({ path: '/ajouter', query: { nom, quantite: asked.value.quantity } })
 }
 
 // Le message couvrirait les propositions les plus proches du pouce.
@@ -96,7 +98,7 @@ watch(searching, (open) => {
     <template #entete>
       <UxEnteteRecherche
         v-if="searching"
-        v-bind="result && (writing || hasStock) ? result.answer : { titre: 'Ajouter', sousTitre: 'Écrivez un nom, ou reprenez un produit.' }"
+        v-bind="result && (writing || hasStock) ? result.answer : { titre: 'Ajouter', sousTitre: 'Écrivez un nom, ou « 6 steaks » pour en ranger plusieurs.' }"
         @fermer="closeSearch"
       />
       <UxEntete
@@ -137,9 +139,13 @@ watch(searching, (open) => {
         <UxTexte niveau="section">
           Ajouter
         </UxTexte>
+        <UxTexte niveau="discret">
+          Pour plusieurs, écrivez le nombre devant : « 6 steaks ».
+        </UxTexte>
         <UxPropositions
           libelle="Produits à ajouter"
           :propositions="propositions"
+          :quantite="asked.quantity"
           @choisir="choose"
         />
         <UxTexte
@@ -166,6 +172,7 @@ watch(searching, (open) => {
         v-if="writing"
         libelle="Produits à ajouter"
         :propositions="propositions"
+        :quantite="asked.quantity"
         @choisir="choose"
       />
     </template>
@@ -219,7 +226,7 @@ watch(searching, (open) => {
       <UxBarreAction
         v-model="query"
         @ecrire="search"
-        @valider="query.trim() && choose(query)"
+        @valider="writing && choose(asked.name)"
       />
     </template>
   </UxEcran>

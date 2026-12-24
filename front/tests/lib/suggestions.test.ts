@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { guessCategory } from '../../app/lib/categories'
-import { BASE_PRODUCTS, describeProduct, placeName, suggestProducts, writtenProduct } from '../../app/lib/suggestions'
+import { BASE_PRODUCTS, describeProduct, placeName, readQuantity, suggestProducts, writtenProduct } from '../../app/lib/suggestions'
 import type { Item } from '../../shared/types/item'
 
 const freezers = [
@@ -95,5 +95,23 @@ describe('placeName', () => {
 describe('BASE_PRODUCTS', () => {
   it('a une catégorie pour chaque produit, sauf trois', () => {
     expect(BASE_PRODUCTS.filter(name => guessCategory(name) === 'other')).toEqual(['Beurre', 'Fromage râpé', 'Glaçons'])
+  })
+})
+
+describe('readQuantity', () => {
+  it.each([
+    ['6 steaks hachés', 'steaks hachés', 6],
+    ['12 x Baguettes', 'Baguettes', 12],
+    [' 3× pain', 'pain', 3],
+    ['6 ', '', 6],
+    ['steaks', 'steaks', 1],
+    ['2 kg de viande', '2 kg de viande', 1],
+    ['750 g de haricots', '750 g de haricots', 1],
+    ['4 glaces', 'glaces', 4],
+    ['0 pain', '0 pain', 1],
+    ['7up', '7up', 1],
+    ['', '', 1],
+  ])('lit « %s »', (text, name, quantity) => {
+    expect(readQuantity(text)).toEqual({ name, quantity })
   })
 })

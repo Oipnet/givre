@@ -87,6 +87,22 @@ test('le dernier garde sa ligne le temps d’annuler, sans toucher l’article s
   await expect(drawer(page)).toContainText(/3\s*Soupe/)
 })
 
+test('« −1 » sort du lot le plus urgent, puis du suivant, sans que la ligne bouge', async ({ page }) => {
+  // Les dates limites se suivent dans l'ordre de cette liste.
+  await openWith(page, [{ name: 'Pain', quantity: 1 }, { name: 'Soupe', quantity: 1 }, { name: 'Pain', quantity: 2 }])
+  await expect(drawer(page)).toContainText(/3\s*Pain.*1\s*Soupe/)
+
+  await takeOut(page, 'Pain').click({ clickCount: 2 })
+  await expect(page.getByText('Pain : il en reste 1')).toBeVisible()
+  await expect(drawer(page)).toContainText(/1\s*Pain.*1\s*Soupe/)
+  const stock = async () => (await readItems(page)).toSorted((a, b) => a.id < b.id ? -1 : 1).map(({ balance }) => balance)
+  await expect.poll(stock).toEqual([0, 1, 1])
+
+  await undo(page).click()
+  await expect(drawer(page)).toContainText(/3\s*Pain/)
+  await expect.poll(stock).toEqual([1, 1, 2])
+})
+
 test('le message ne gêne pas un deuxième appui en bas de l’écran', async ({ page }) => {
   await openWith(page, [{ name: 'Pain', quantity: 5 }], 2)
   const button = takeOut(page, 'Pain')
