@@ -28,10 +28,14 @@ const tab = computed({
   },
 })
 
+const { message, undo } = useUndo()
+const { takeOut } = useExit()
+
 // Tant que les articles ne sont pas chargés, aucun tiroir ne s'affiche : il paraîtrait vide.
 const drawers = computed(() => {
   if (!items.value) return []
-  const stock = stockByCompartment(items.value)
+  // Un article qui vient de tomber à zéro garde sa ligne : un deuxième appui rapide toucherait l'article suivant.
+  const stock = stockByCompartment(items.value, message.value?.itemId)
   return freezer.value?.compartments.map(({ id, name }) => ({ id, name, items: stock.get(id) })) ?? []
 })
 
@@ -65,8 +69,6 @@ async function choose(nom: string) {
   await navigateTo({ path: '/ajouter', query: { nom } })
 }
 
-const { message, undo } = useUndo()
-const undoing = useSubmission(undo)
 // Le message couvrirait les propositions les plus proches du pouce.
 watch(searching, (open) => {
   if (open) message.value = null
@@ -108,7 +110,6 @@ watch(searching, (open) => {
       texte="Le service est momentanément indisponible."
     />
     <UxErreur :texte="loading.errors.value.message" />
-    <UxErreur :texte="undoing.errors.value.message" />
     <UxPropositions
       v-if="searching"
       libelle="Produits à ajouter"
@@ -132,6 +133,7 @@ watch(searching, (open) => {
             :nom="item.name"
             :quantite="item.quantity"
             :echeance="deadline(item.bestBefore)"
+            @sortir="takeOut(item)"
           />
         </template>
       </UxTiroir>
@@ -154,7 +156,7 @@ watch(searching, (open) => {
     <template #message>
       <UxAnnulation
         v-model="message"
-        @annuler="undoing.submit()"
+        @annuler="undo"
       />
     </template>
     <template
