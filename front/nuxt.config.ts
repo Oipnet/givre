@@ -13,6 +13,8 @@ export default defineNuxtConfig({
     head: {
       title: 'Givre',
       htmlAttrs: { lang: 'fr' },
+      // Le fond du thème couvre aussi les côtés de l'écran et le rebond du défilement.
+      bodyAttrs: { class: 'bg-fond' },
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
         { name: 'description', content: 'Ce qu’il y a dans nos congélateurs.' },
