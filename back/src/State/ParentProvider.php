@@ -53,11 +53,22 @@ final readonly class ParentProvider implements ProviderInterface
      */
     public function get(string $parentClass, array $uriVariables): object
     {
-        $parent = $this->itemProvider->provide(
-            $this->resources->create($parentClass)->getOperation(),
-            ['id' => array_first($uriVariables)],
-        );
+        return $this->find($parentClass, array_first($uriVariables)) ?? throw new NotFoundHttpException('Not Found');
+    }
 
-        return $parent instanceof $parentClass ? $parent : throw new NotFoundHttpException('Not Found');
+    /**
+     * Une donnée d'un foyer de la personne connectée, ou rien.
+     *
+     * @template T of object
+     *
+     * @param class-string<T> $class
+     *
+     * @return T|null
+     */
+    public function find(string $class, mixed $id): ?object
+    {
+        $found = $this->itemProvider->provide($this->resources->create($class)->getOperation(), ['id' => $id]);
+
+        return $found instanceof $class ? $found : null;
     }
 }

@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Tests\Api;
 
 use App\Entity\Compartment;
+use App\Entity\Freezer;
 use App\Entity\Household;
 use App\Entity\MemberRole;
 use App\Entity\User;
 use App\Tests\ApiTestCase;
+use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Uid\Uuid;
 use Symfony\Contracts\HttpClient\ResponseInterface;
@@ -190,22 +192,79 @@ final class StockTest extends ApiTestCase
         self::assertSame('/api/compartments/'.$this->compartment->getId(), $this->read($id)['compartment']);
     }
 
-    public function testUnEmplacementOuUnArticleEstRangeNePeutPasEtreRetire(): void
+    public function testRetirerUnEmplacementDemandeOuDeplacerSesArticles(): void
+    {
+        $steaks = $this->createItemId();
+        $peas = $this->createItemId(['name' => 'Petits pois']);
+        $this->move($steaks, 'entry', 2);
+
+        $this->remove($this->compartment);
+        self::assertResponseStatusCodeSame(409);
+        self::assertJsonContains(['detail' => 'Il reste 1 article ici. Choisissez où le déplacer.']);
+
+        $this->move($peas, 'entry', 1);
+        $this->remove($this->compartment);
+        self::assertJsonContains(['detail' => 'Il reste 2 articles ici. Choisissez où les déplacer.']);
+        self::assertSame($this->iri($this->compartment), $this->read($steaks)['compartment']);
+
+        $this->remove($this->compartment, $this->otherCompartment);
+        self::assertResponseStatusCodeSame(204);
+        self::assertSame($this->iri($this->otherCompartment), $this->read($steaks)['compartment']);
+        self::assertSame($this->iri($this->otherCompartment), $this->read($peas)['compartment']);
+        self::assertSame(2, $this->quantity($steaks));
+    }
+
+    public function testRetirerUnCongelateurDeplaceSesArticles(): void
+    {
+        $garage = $this->addFreezer('Garage');
+        $id = $this->createItemId();
+        $this->move($id, 'entry', 2);
+
+        $this->remove($this->compartment->getFreezer());
+        self::assertResponseStatusCodeSame(409);
+
+        $this->remove($this->compartment->getFreezer(), $garage);
+        self::assertResponseStatusCodeSame(204);
+        self::assertSame($this->iri($garage), $this->read($id)['compartment']);
+    }
+
+    public function testUnArticleEpuiseSuitSansRienDemander(): void
     {
         $id = $this->createItemId();
-        $freezer = $this->compartment->getFreezer()->getId();
+        $this->move($id, 'entry', 1);
+        $this->move($id, 'exit', -1);
 
-        self::createApiClient($this->user)->request('DELETE', '/api/compartments/'.$this->compartment->getId());
-        self::assertResponseStatusCodeSame(409);
-        self::assertJsonContains(['detail' => 'Des articles sont rangés dans cet emplacement. Déplacez-les d\'abord.']);
-
-        self::createApiClient($this->user)->request('DELETE', '/api/freezers/'.$freezer);
-        self::assertResponseStatusCodeSame(409);
-        self::assertJsonContains(['detail' => 'Des articles sont rangés dans ce congélateur. Déplacez-les d\'abord.']);
-
-        $this->patch($id, ['compartment' => '/api/compartments/'.$this->otherCompartment->getId()]);
-        self::createApiClient($this->user)->request('DELETE', '/api/compartments/'.$this->compartment->getId());
+        $this->remove($this->compartment);
         self::assertResponseStatusCodeSame(204);
+        self::assertSame($this->iri($this->otherCompartment), $this->read($id)['compartment']);
+        self::assertCount(2, $this->movements($id));
+
+        $this->remove($this->otherCompartment->getFreezer());
+        self::assertResponseStatusCodeSame(409);
+        self::assertJsonContains(['detail' => 'Ajoutez d\'abord un autre congélateur : il gardera l\'historique de celui-ci.']);
+
+        $garage = $this->addFreezer('Garage');
+        $this->remove($this->otherCompartment->getFreezer());
+        self::assertResponseStatusCodeSame(204);
+        self::assertSame($this->iri($garage), $this->read($id)['compartment']);
+    }
+
+    public function testLesArticlesNeVontNiDansUnAutreFoyerNiDansCeQuiEstRetire(): void
+    {
+        [, $secondHome] = self::createHousehold($this->user);
+        $id = $this->createItemId();
+        $this->move($id, 'entry', 2);
+        [, $foreign] = self::createHousehold(self::createUser('autre@example.com'));
+
+        foreach ([$foreign->getId()->toRfc4122(), $secondHome->getId()->toRfc4122(), $this->compartment->getId()->toRfc4122(), Uuid::v7()->toRfc4122()] as $destination) {
+            self::createApiClient($this->user)->request('DELETE', $this->iri($this->compartment).'?moveTo='.$destination);
+            self::assertResponseStatusCodeSame(422);
+            self::assertJsonContains(['detail' => 'Les articles ne peuvent pas aller dans cet emplacement. Choisissez-en un autre.']);
+        }
+
+        $this->remove($this->compartment->getFreezer(), $this->otherCompartment);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame($this->iri($this->compartment), $this->read($id)['compartment']);
     }
 
     public function testUnArticleRenvoyeNEstCreeQuUneFois(): void
@@ -393,5 +452,31 @@ final class StockTest extends ApiTestCase
         $movements = self::createApiClient($this->user)->request('GET', '/api/items/'.$itemId.'/movements')->toArray();
 
         return $movements;
+    }
+
+    private function iri(Compartment|Freezer $place): string
+    {
+        return ($place instanceof Freezer ? '/api/freezers/' : '/api/compartments/').$place->getId()->toRfc4122();
+    }
+
+    private function remove(Compartment|Freezer $place, ?Compartment $destination = null): void
+    {
+        $query = null === $destination ? '' : '?moveTo='.$destination->getId()->toRfc4122();
+        self::createApiClient($this->user)->request('DELETE', $this->iri($place).$query);
+    }
+
+    /**
+     * Ajoute par l'API un congélateur d'un seul tiroir, et rend ce tiroir.
+     */
+    private function addFreezer(string $name): Compartment
+    {
+        $id = self::createApiClient($this->user)->request('POST', '/api/households/'.$this->household->getId()->toRfc4122().'/freezers', [
+            'json' => ['name' => $name, 'compartments' => ['Tiroir']],
+        ])->toArray()['id'];
+        $freezer = self::service(EntityManagerInterface::class, EntityManagerInterface::class)->find(Freezer::class, $id);
+        $compartment = $freezer?->getCompartments()[0];
+        self::assertInstanceOf(Compartment::class, $compartment);
+
+        return $compartment;
     }
 }
