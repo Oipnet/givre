@@ -58,6 +58,8 @@ La même recherche répond à « est-ce qu'on en a ? » : `app/lib/search.ts` ch
 
 Chaque ajout crée un article, qui garde ses dates : c'est un lot. Les écrans ne montrent pas les lots mais des lignes (`StockLine`, `app/lib/stock.ts`), une par produit et par emplacement, avec le total. « −1 » sort du lot le plus urgent (`lots[0]`).
 
+`app/lib/sync.ts` échange avec le serveur : `createSynchronizer(store, send)` envoie la file par `server/api/households/[id]/sync.post.ts` et enregistre la réponse. Un envoi qui échoue se refait tel quel, sans rien compter deux fois.
+
 La fiche (`/produits/{id}`) montre une ligne à partir de l'identifiant d'un de ses lots, avec `useProduct()`. `/historique?produit={id}` montre les mouvements de tous ses lots, et `/historique` ceux du foyer (`useHistory()`, `app/lib/history.ts`).
 
 Une page charge ses données par un composable (`app/composables/`). Les types échangés entre `server/` et `app/` sont dans `shared/types/`.
@@ -73,6 +75,10 @@ Une page charge ses données par un composable (`app/composables/`). Les types �
 - **Le stock est la somme des mouvements**, dont la quantité est signée (sortie : -1). Il n'est enregistré nulle part et ne se modifie qu'avec `POST /movements`. `StockReader` le calcule pour une liste d'articles en une requête.
 - Une sortie qui dépasse le stock est acceptée, car elle a pu avoir lieu hors ligne. L'article montre alors `quantity` à 0, et `balance` garde la somme exacte, négative. Une correction vaut « quantité comptée - `balance` ».
 - Un article et un mouvement sont créés avec un UUID v7 choisi par le client. `ReplayableCreation` rend la donnée déjà créée quand la même demande revient, et 409 si l'identifiant sert à autre chose. L'utiliser pour toute création que le client peut renvoyer.
+- **Synchronisation** : `POST /households/{householdId}/sync` reçoit la file d'un appareil (`ChangeApplier`, une transaction par changement) et rend ce qui a changé depuis `since`. Les types et leurs règles sont dans `front/shared/types/sync.ts`. Un téléphone peut garder une ancienne version de l'appli : ajouter un champ est permis, en retirer un ou changer son sens ne l'est pas.
+- Un changement incorrect est rendu dans `refused`, jamais par une erreur HTTP : elle bloquerait la file de l'appareil.
+- `RevisionListener` numérote tout changement d'un article ou d'un mouvement enregistré par Doctrine. Une écriture en SQL ou en DQL lui échappe : appeler alors `RevisionLog::record()`, sinon les autres appareils ne la voient pas.
+- Le dernier modifié gagne, champ par champ : chaque setter de `Item` appelle `markEdited()`.
 - La photo d'un article est une image JPEG, dans sa propre table (`Photo`). L'API la donne en base64, dans du JSON ; `server/` la convertit. Le navigateur la réduit avant l'envoi, ce qui retire aussi ses métadonnées (`app/utils/photo.ts`). `photoId` change avec elle.
 - La date limite est calculée dans `front/app/lib/` ; l'API l'enregistre, avec `bestBeforeManual` si elle a été saisie à la main.
 - L'API parle JSON ; les erreurs suivent `application/problem+json`, et leur `detail` peut être montré à l'utilisateur : l'écrire en français.

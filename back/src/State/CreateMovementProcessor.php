@@ -25,6 +25,14 @@ final readonly class CreateMovementProcessor implements ProcessorInterface
 
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): Movement
     {
+        return $this->create($data);
+    }
+
+    /**
+     * @param NewMovement $data déjà validé
+     */
+    public function create(NewMovement $data): Movement
+    {
         // La validation a déjà refusé une demande incomplète.
         \assert(null !== $data->id && null !== $data->item && null !== $data->type && null !== $data->quantity && null !== $data->occurredAt && null !== $data->device);
 

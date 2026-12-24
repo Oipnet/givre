@@ -26,6 +26,7 @@ use Symfony\Component\Uid\Uuid;
  * une erreur se rattrape par un autre mouvement.
  */
 #[ORM\Entity(repositoryClass: MovementRepository::class)]
+#[ORM\Index(columns: ['revision'])]
 #[ApiResource(
     operations: [
         new GetCollection(
@@ -56,6 +57,12 @@ use Symfony\Component\Uid\Uuid;
 )]
 class Movement implements HouseholdOwned
 {
+    /**
+     * Rang d'enregistrement, écrit par App\Doctrine\RevisionListener.
+     */
+    #[ORM\Column(type: Types::BIGINT, insertable: false, updatable: false, options: ['default' => 0])]
+    private int $revision = 0;
+
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(type: UuidType::NAME)]

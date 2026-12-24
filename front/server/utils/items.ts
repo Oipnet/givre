@@ -17,3 +17,9 @@ const lastSegment = (path: string) => path.slice(path.lastIndexOf('/') + 1)
 export function fromItem<T extends Partial<NewItem>>({ compartmentId, ...item }: T) {
   return { ...item, ...(compartmentId !== undefined && { compartment: `/api/compartments/${compartmentId}` }) }
 }
+
+export const itemPath = (id: string) => `/api/items/${id}`
+
+export function fromMovement({ itemId, ...movement }: NewMovement) {
+  return { ...movement, item: itemPath(itemId) }
+}
