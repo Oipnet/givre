@@ -49,7 +49,7 @@ test('la réponse arrive pendant la frappe, avec le total et les emplacements', 
 
   await page.keyboard.type('POUL')
   await expect(answer(page)).toHaveText('Oui, il en reste 6')
-  await expect(results(page)).toHaveText(/5\s*Blancs de poulet\s*Encore 5 j\s*Garage, Tiroir 1 \(haut\)\s*1\s*Poulet entier.*Cuisine, Tiroir 1 \(haut\)/)
+  await expect(results(page)).toHaveText(/5\s*Blancs de poulet\s*Encore 5 j\s*Garage, Tiroir 1 \(haut\)\s*−1\s*1\s*Poulet entier.*Cuisine, Tiroir 1 \(haut\)/)
   await field(page).fill('epin')
   await expect(results(page)).toContainText('Épinards')
 })

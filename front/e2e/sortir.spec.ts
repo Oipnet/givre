@@ -136,3 +136,23 @@ test('une sortie refusée revient à l’écran, avec un avis', async ({ page })
   await expect(undo(page)).toBeHidden()
   expect((await readItems(page))[0]!.balance).toBe(2)
 })
+
+test('« −1 » marche aussi dans la recherche, et la réponse suit', async ({ page }) => {
+  await openWith(page, [{ name: 'Lasagnes', quantity: 1 }, { name: 'Soupe', quantity: 3 }])
+  const answer = page.getByRole('heading', { level: 1 })
+  const results = page.getByRole('region', { name: 'En stock' })
+  const field = page.getByRole('textbox', { name: 'Chercher ou ajouter' })
+
+  await field.click()
+  await field.fill('soupe')
+  await takeOut(page, 'Soupe').click()
+  await expect(answer).toHaveText('Oui, il en reste 2')
+
+  await field.fill('lasagnes')
+  await takeOut(page, 'Lasagnes').click()
+  await expect(answer).toHaveText('Non, il n’y en a plus')
+  await expect(results).toContainText(/0\s*Lasagnes/)
+  await undo(page).click()
+  await expect(answer).toHaveText('Oui, il en reste 1')
+  await expect.poll(async () => (await readItems(page)).map(({ balance }) => balance).sort()).toEqual([1, 2])
+})
