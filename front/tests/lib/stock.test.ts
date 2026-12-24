@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyMovement, deadline, stockByCompartment } from '../../app/lib/stock'
+import { applyMovement, deadline, lineOf, stockByCompartment, stockLines } from '../../app/lib/stock'
 import type { Item } from '../../shared/types/item'
 
 describe('deadline', () => {
@@ -68,6 +68,49 @@ describe('stockByCompartment', () => {
 
   it('garde à sa place l’article qui vient de tomber à zéro', () => {
     const items = [item('Soupe', 'haut', '2027-02-01', 0), item('Lasagnes', 'haut', '2027-01-03'), item('Pain', 'haut', '2027-03-01')]
-    expect(stockByCompartment(items, 'Soupe').get('haut')?.map(({ name }) => name)).toEqual(['Lasagnes', 'Soupe', 'Pain'])
+    expect(stockByCompartment(items, { id: 'haut soupe', bestBefore: '2027-02-01' }).get('haut')?.map(({ name }) => name)).toEqual(['Lasagnes', 'Soupe', 'Pain'])
+  })
+})
+
+describe('stockLines', () => {
+  const lot = (id: string, name: string, bestBefore: string, quantity: number, place = 'haut', frozenOn = '2026-12-01'): Item =>
+    ({ ...item(name, place, bestBefore, quantity), id, frozenOn })
+  const old = lot('a', 'Steaks hachés', '2027-01-03', 2)
+  const recent = lot('b', 'steak haché', '2027-03-24', 3)
+
+  it('cumule un même produit dans un tiroir, et garde ses lots, le plus urgent en premier', () => {
+    expect(stockLines([recent, old])).toEqual([
+      { id: 'haut steak hache', name: 'Steaks hachés', category: 'other', compartmentId: 'haut', quantity: 5, bestBefore: '2027-01-03', lots: [old, recent] },
+    ])
+  })
+
+  it('ne mélange ni les tiroirs ni les produits', () => {
+    expect(stockLines([old, lot('c', 'Steaks hachés', '2027-01-03', 1, 'bas'), lot('d', 'Steaks de thon', '2027-01-03', 1)])).toHaveLength(3)
+  })
+
+  it('à date limite égale, met d’abord le lot congelé le premier', () => {
+    const later = lot('a', 'Pain', '2027-01-03', 1, 'haut', '2026-12-20')
+    const earlier = lot('b', 'Pain', '2027-01-03', 1, 'haut', '2026-12-10')
+    expect(stockLines([later, earlier])[0]?.lots).toEqual([earlier, later])
+  })
+
+  it('ignore les lots épuisés', () => {
+    expect(stockLines([{ ...old, quantity: 0, balance: -1 }, recent])[0]).toMatchObject({ quantity: 3, bestBefore: '2027-03-24', lots: [recent] })
+    expect(stockLines([{ ...old, quantity: 0 }])).toEqual([])
+  })
+
+  it('ne déplace pas la ligne dont on vient de sortir le dernier d’un lot', () => {
+    const items = [{ ...old, quantity: 0 }, recent, lot('c', 'Soupe', '2027-02-01', 1)]
+    expect(stockLines(items).map(({ name }) => name)).toEqual(['Soupe', 'steak haché'])
+    expect(stockLines(items, { id: 'haut steak hache', bestBefore: '2027-01-03' }).map(({ name }) => name)).toEqual(['steak haché', 'Soupe'])
+  })
+})
+
+describe('lineOf', () => {
+  it('rend toute la ligne d’un article, même épuisée', () => {
+    const items = [item('Pain', 'haut', '2027-01-03', 0), { ...item('Pains', 'haut', '2027-02-01', 2) }, item('Soupe', 'haut', '2027-01-01')]
+    expect(lineOf(items, 'Pain')).toMatchObject({ name: 'Pains', quantity: 2 })
+    expect(lineOf(items.slice(0, 1), 'Pain')).toMatchObject({ name: 'Pain', quantity: 0, bestBefore: '2027-01-03', lots: [] })
+    expect(lineOf(items, 'parti')).toBeUndefined()
   })
 })

@@ -36,8 +36,8 @@ const { takeOut } = useExit()
 // Tant que les articles ne sont pas chargés, aucun tiroir ne s'affiche : il paraîtrait vide.
 const drawers = computed(() => {
   if (!items.value) return []
-  // Un article qui vient de tomber à zéro garde sa ligne : un deuxième appui rapide toucherait l'article suivant.
-  const stock = stockByCompartment(items.value, message.value?.itemId)
+  // Une ligne qui vient de tomber à zéro reste à sa place : un deuxième appui rapide toucherait la suivante.
+  const stock = stockByCompartment(items.value, message.value?.line)
   return freezer.value?.compartments.map(({ id, name }) => ({ id, name, items: stock.get(id) })) ?? []
 })
 

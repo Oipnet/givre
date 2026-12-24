@@ -2,7 +2,7 @@ import type { Category } from '../../shared/types/category'
 import type { Freezer } from '../../shared/types/household'
 import type { Item } from '../../shared/types/item'
 import { guessCategory } from './categories'
-import { capitalize, matches, normalize } from './text'
+import { capitalize, matches, normalize, sameWords } from './text'
 
 /** Produits courants, proposés tant que le foyer ne les a pas encore ajoutés. */
 export const BASE_PRODUCTS = [
@@ -32,8 +32,6 @@ export interface Stock {
   freezers: readonly Freezer[]
 }
 
-const sameProduct = (a: string, b: string) => normalize(a) === normalize(b)
-
 /** Du plus récent au plus ancien : un UUID v7 commence par son heure de création. */
 function newestFirst(items: readonly Item[]): Item[] {
   return [...items].sort((a, b) => a.id < b.id ? 1 : -1)
@@ -46,7 +44,7 @@ function newestFirst(items: readonly Item[]): Item[] {
 export function describeProduct(name: string, { items, freezers }: Stock): Suggestion {
   const compartments = freezers.flatMap(freezer => freezer.compartments.map(({ id }) => id))
   const recent = newestFirst(items)
-  const same = recent.filter(item => sameProduct(item.name, name))
+  const same = recent.filter(item => sameWords(item.name, name))
   const category = same[0]?.category ?? guessCategory(name)
   const places = [...same, ...recent.filter(item => item.category === category && category !== 'other'), ...recent]
 
@@ -69,9 +67,9 @@ export function suggestProducts(query: string, stock: Stock, limit = 3): Suggest
   const base = [...BASE_PRODUCTS].sort((a, b) => Number(startsWithQuery(b)) - Number(startsWithQuery(a)))
   for (const name of [...known, ...base]) {
     if (names.length === limit) break
-    if ((!query.trim() || matches(name, query)) && !names.some(other => sameProduct(other, name))) names.push(name)
+    if ((!query.trim() || matches(name, query)) && !names.some(other => sameWords(other, name))) names.push(name)
   }
-  const exact = names.findIndex(name => sameProduct(name, query))
+  const exact = names.findIndex(name => sameWords(name, query))
   if (exact > 0) names.unshift(...names.splice(exact, 1))
 
   return names.map(name => describeProduct(name, stock))
@@ -79,7 +77,7 @@ export function suggestProducts(query: string, stock: Stock, limit = 3): Suggest
 
 /** Le nom tel qu'il est écrit, s'il n'est pas déjà proposé. */
 export function writtenProduct(query: string, suggestions: readonly Suggestion[], stock: Stock): Suggestion | undefined {
-  if (!normalize(query) || suggestions.some(({ name }) => sameProduct(name, query))) return undefined
+  if (!normalize(query) || suggestions.some(({ name }) => sameWords(name, query))) return undefined
   return describeProduct(query, stock)
 }
 

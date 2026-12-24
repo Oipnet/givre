@@ -1,9 +1,11 @@
+import type { KeptLine } from '~/lib/stock'
+
 interface UndoMessage {
   texte: string
   /** Faux pour un simple avis, sans « Annuler ». */
   annulable?: boolean
-  /** L'article sorti, tant que sa sortie peut être annulée. */
-  itemId?: string
+  /** La ligne d'où l'on a sorti une unité, telle qu'elle était, tant que la sortie peut être annulée. */
+  line?: KeptLine
 }
 
 /** La dernière action à pouvoir annuler. Le message passe d'une page à l'autre, jusqu'au UxAnnulation qui le montre. */
@@ -11,11 +13,13 @@ export function useUndo() {
   const message = useState<UndoMessage | null>('undo-message', () => null)
   const action = useState<(() => Promise<void>) | null>('undo-action', () => null)
 
-  /** Avec `itemId`, les actions qui se suivent sur le même article s'annulent ensemble. */
-  function offer(texte: string, undo: () => Promise<void>, itemId?: string) {
-    const previous = itemId && message.value?.itemId === itemId ? action.value : null
+  /** Avec `line`, les actions qui se suivent sur la même ligne s'annulent ensemble. */
+  function offer(texte: string, undo: () => Promise<void>, line?: KeptLine) {
+    const kept = message.value?.line
+    const following = line !== undefined && kept?.id === line.id
+    const previous = following ? action.value : null
     action.value = previous ? async () => void await Promise.all([previous(), undo()]) : undo
-    message.value = { texte, itemId }
+    message.value = { texte, line: following ? kept : line }
   }
 
   /** Un avis au même endroit, près du pouce : en haut de l'écran, une erreur passerait inaperçue. */
