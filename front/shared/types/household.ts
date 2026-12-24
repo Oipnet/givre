@@ -15,3 +15,14 @@ export interface Compartment {
   id: string
   name: string
 }
+
+export interface NewFreezer {
+  name: string
+  /** Noms des emplacements, du haut vers le bas. */
+  compartments: string[]
+}
+
+export interface NewHousehold {
+  name: string
+  freezers: NewFreezer[]
+}

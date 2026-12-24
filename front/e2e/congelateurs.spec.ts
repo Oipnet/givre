@@ -1,0 +1,88 @@
+import { expect, test } from '@playwright/test'
+import { signUp } from './helpers'
+
+test('l’assistant crée le foyer, ses congélateurs et leurs tiroirs', async ({ page }) => {
+  await signUp(page)
+  const next = page.getByRole('button', { name: 'Continuer' })
+
+  const household = page.getByRole('textbox', { name: 'Nom du foyer' })
+  await household.fill(' ')
+  await next.click()
+  await expect(household).toHaveAccessibleDescription('Donnez un nom au foyer.')
+  await household.fill('Chez nous')
+  await household.press('Enter')
+
+  await expect(page.getByText('Étape 2 sur 3')).toBeVisible()
+  await expect(next).toBeDisabled()
+  await page.getByRole('button', { name: 'Cuisine', exact: true }).click()
+  await page.getByRole('button', { name: 'Cave', exact: true }).click()
+  await page.getByRole('button', { name: 'Retirer Cave' }).click()
+  await page.getByRole('button', { name: 'Freezer du frigo', exact: true }).click()
+  await page.getByRole('button', { name: 'Autre nom' }).click()
+  await page.getByRole('textbox', { name: 'Nom du congélateur' }).fill('Chalet')
+  await next.click()
+
+  await expect(page.getByText('Étape 3 sur 3')).toBeVisible()
+  // Le bouton « retour » du téléphone revient d'une étape, sans rien perdre.
+  await page.goBack()
+  await expect(page.getByRole('heading', { name: 'Chalet' })).toBeVisible()
+  await next.click()
+  await page.getByRole('button', { name: 'Un de moins, Chalet' }).click()
+  await page.getByRole('button', { name: 'Ouvrir Givre' }).click()
+
+  await expect(page).toHaveURL('/')
+  const drawers = page.getByRole('main').getByRole('heading')
+  await expect(drawers).toHaveText(['Tiroir 1 (haut)', 'Tiroir 2', 'Tiroir 3 (bas)'])
+  await page.getByRole('button', { name: 'Chalet' }).click()
+  await expect(drawers).toHaveText(['Tiroir 1 (haut)', 'Tiroir 2 (bas)'])
+  await page.getByRole('button', { name: 'Freezer du frigo' }).click()
+  await expect(drawers).toHaveText(['Étagère'])
+
+  // L'assistant ne se rouvre pas.
+  await page.goto('/bienvenue')
+  await expect(page).toHaveURL('/')
+})
+
+test('ajouter, renommer, ranger et retirer', async ({ page }) => {
+  await signUp(page)
+  await page.getByRole('button', { name: 'Continuer' }).click()
+  await page.getByRole('button', { name: 'Cuisine', exact: true }).click()
+  await page.getByRole('button', { name: 'Garage', exact: true }).click()
+  await page.getByRole('button', { name: 'Continuer' }).click()
+  await page.getByRole('button', { name: 'Ouvrir Givre' }).click()
+  await page.getByRole('link', { name: 'Notre foyer' }).click()
+  await page.getByRole('link', { name: 'Congélateurs et tiroirs' }).click()
+
+  await page.getByRole('button', { name: 'Monter Garage' }).click()
+  await expect(page.getByRole('button', { name: 'Monter Garage' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Monter Cuisine' })).toBeEnabled()
+  await page.getByRole('link', { name: 'Garage' }).click()
+
+  await page.getByRole('button', { name: 'Ajouter Tiroir 4' }).click()
+  await page.getByRole('button', { name: 'Tiroir 4', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Nom de l’emplacement' }).fill('Bac à glaçons')
+  await page.getByRole('button', { name: 'Enregistrer' }).click()
+  await page.getByRole('button', { name: 'Monter Bac à glaçons' }).click()
+  await expect(page.getByRole('button', { name: 'Descendre Bac à glaçons' })).toBeEnabled()
+  await page.getByRole('button', { name: 'Tiroir 2', exact: true }).click()
+  await page.getByRole('button', { name: 'Retirer', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Tiroir 2', exact: true })).toBeHidden()
+
+  await page.getByRole('button', { name: 'Renommer le congélateur' }).click()
+  await page.getByRole('textbox', { name: 'Nom du congélateur' }).fill('Cellier')
+  await page.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect(page.getByRole('heading', { name: 'Cellier' })).toBeVisible()
+
+  await page.goto('/')
+  const tabs = page.getByRole('group', { name: 'Congélateurs' }).getByRole('button')
+  await expect(tabs).toHaveText(['Cellier', 'Cuisine'])
+  await expect(page.getByRole('main').getByRole('heading')).toHaveText(['Tiroir 1 (haut)', 'Bac à glaçons', 'Tiroir 3 (bas)'])
+
+  await page.goto('/congelateurs')
+  await page.getByRole('link', { name: 'Cuisine' }).click()
+  await page.getByRole('button', { name: 'Retirer le congélateur' }).click()
+  await page.getByRole('button', { name: 'Retirer', exact: true }).click()
+  await expect(page).toHaveURL('/congelateurs')
+  await expect(page.getByRole('link', { name: 'Cellier' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Cuisine' })).toBeHidden()
+})

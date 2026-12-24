@@ -13,6 +13,9 @@ const congelateur = ref('cuisine')
 const categorie = ref('Tout')
 const steaks = ref(4)
 const quantite = ref(3)
+const tiroirs = ref(3)
+const rangement = ref(['Tiroir 1 (haut)', 'Tiroir 2', 'Tiroir 3 (bas)'])
+const choisis = ref(['Garage'])
 const prenom = ref('')
 const alerte = ref(true)
 const resume = ref(false)
@@ -22,6 +25,10 @@ const message = ref<{ texte: string } | null>(null)
 function sortirSteak() {
   steaks.value--
   message.value = { texte: steaks.value ? `Steaks hachés : il en reste ${steaks.value}` : 'Steaks hachés : c’était le dernier' }
+}
+
+function deplacer(index: number, vers: number) {
+  rangement.value.splice(vers, 0, ...rangement.value.splice(index, 1))
 }
 </script>
 
@@ -181,6 +188,40 @@ function sortirSteak() {
     </UxPile>
 
     <UxTexte niveau="section">
+      Congélateurs
+    </UxTexte>
+    <UxNombreTiroirs
+      v-model="tiroirs"
+      nom="Cellier"
+      unite="tiroir"
+      :max="12"
+    />
+    <UxPile>
+      <UxLigneOrdre
+        v-for="(nom, index) in rangement"
+        :key="nom"
+        :nom="nom"
+        :premier="index === 0"
+        :dernier="index === rangement.length - 1"
+        @monter="deplacer(index, index - 1)"
+        @descendre="deplacer(index, index + 1)"
+      />
+      <UxLigneOrdre
+        nom="Garage"
+        detail="2 tiroirs"
+        vers="/composants"
+        premier
+        dernier
+      />
+    </UxPile>
+    <UxChoixNom
+      libelle="Nom du congélateur"
+      :suggestions="['Garage', 'Cave', 'Buanderie']"
+      :pris="choisis"
+      @choisir="nom => choisis.push(nom)"
+    />
+
+    <UxTexte niveau="section">
       Foyer
     </UxTexte>
     <UxCarte titre="Membres">
@@ -220,6 +261,12 @@ function sortirSteak() {
     <UxTexte>Un texte courant.</UxTexte>
     <UxTexte niveau="discret">
       Durées conseillées, pas une règle sanitaire.
+    </UxTexte>
+    <UxTexte
+      niveau="discret"
+      centre
+    >
+      Un texte centré.
     </UxTexte>
     <UxPile>
       <UxEcheance

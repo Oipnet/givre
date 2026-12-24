@@ -1,6 +1,7 @@
-/** Pour les pages qui montrent le foyer courant : sans foyer, retour à l'accueil. */
+/** Pour une page qui montre un foyer : sans foyer, l'assistant s'ouvre. */
 export default defineNuxtRouteMiddleware(async () => {
   const { household, load } = useHousehold()
-  if (!household.value) await load()
-  if (!household.value) return navigateTo('/')
+  // Une panne laisse `household` à `undefined` : la page le dit, sans ouvrir l'assistant à tort.
+  if (!household.value) await load().catch(() => {})
+  if (household.value === null) return navigateTo('/bienvenue')
 })

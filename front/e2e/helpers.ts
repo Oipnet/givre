@@ -28,3 +28,13 @@ export async function fillRegistration(page: Page, email: string, firstName = 'C
   await page.getByRole('button', { name: 'Créer mon compte' }).click()
   await expect(page.getByRole('heading', { name: 'Regardez vos emails' })).toBeVisible()
 }
+
+/** Crée un compte et ouvre son lien : la personne arrive connectée dans l'assistant. */
+export async function signUp(page: Page, firstName = 'Camille') {
+  const email = newEmail()
+  await page.goto('/inscription')
+  await fillRegistration(page, email, firstName)
+  await page.goto(await readLink(page.request, email))
+  await expect(page).toHaveURL('/bienvenue')
+  return email
+}
