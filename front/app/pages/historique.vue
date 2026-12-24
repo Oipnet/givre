@@ -6,6 +6,7 @@ import { lineOf } from '~/lib/stock'
 definePageMeta({ middleware: 'household' })
 
 const product = String(useRoute().query.produit ?? '')
+const back = product ? useSheetAddress(product) : '/'
 const scope = ref<'product' | 'household'>(product ? 'product' : 'household')
 const oneProduct = computed(() => scope.value === 'product')
 
@@ -38,7 +39,7 @@ const productName = computed(() => product && items.value ? lineOf(items.value, 
       <UxEntete
         titre="Qui a pris quoi"
         :sous-titre="productName"
-        :retour="product ? `/produits/${product}` : '/'"
+        :retour="back"
       >
         <UxOnglets
           v-if="product"

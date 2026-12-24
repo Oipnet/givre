@@ -60,6 +60,8 @@ Chaque ajout crée un article, qui garde ses dates : c'est un lot. Les écrans n
 
 La fiche (`/produits/{id}`) montre une ligne à partir de l'identifiant d'un de ses lots, avec `useProduct()`. `/historique?produit={id}` montre les mouvements de tous ses lots, et `/historique` ceux du foyer (`useHistory()`, `app/lib/history.ts`).
 
+Sur grand écran, l'accueil ouvre la fiche (`/?produit=…`) et le rangement (`/?nom=…`) dans un `UxVolet`, à côté du stock. `UxEcranProduit` et `UxEcranRangement` servent donc à la fois au volet et aux pages du téléphone : `UxEcran` et `UxEntete` s'adaptent au volet qui les contient.
+
 Une page charge ses données par un composable (`app/composables/`). Les types échangés entre `server/` et `app/` sont dans `shared/types/`.
 
 ## Règles du back

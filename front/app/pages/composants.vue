@@ -380,6 +380,19 @@ function deplacer(index: number, vers: number) {
         <UxTiroir nom="Étagère" />
       </UxCongelateur>
     </UxColonnes>
+    <UxSelonEcran sur="ordinateur">
+      <UxVolet libelle="Volet d’exemple">
+        <UxEcran>
+          <template #entete>
+            <UxEntete
+              titre="Lasagnes"
+              sous-titre="Cuisine, Tiroir 3 (bas)"
+            />
+          </template>
+          <UxTexte>À droite du stock, sur grand écran.</UxTexte>
+        </UxEcran>
+      </UxVolet>
+    </UxSelonEcran>
     <UxDessinCongelateur />
 
     <UxTexte niveau="section">

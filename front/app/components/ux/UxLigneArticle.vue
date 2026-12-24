@@ -11,16 +11,22 @@ defineProps<{
   echeance: Echeance
   /** Congélateur et tiroir, quand la ligne est affichée hors de son tiroir. */
   lieu?: string
+  /** L'article est affiché dans le volet. */
+  ouverte?: boolean
   onOuvrir?: () => void
   onSortir?: () => void
 }>()
 </script>
 
 <template>
-  <div class="flex min-h-18 items-center gap-3 text-encre">
+  <div
+    class="flex min-h-18 items-center gap-3 text-encre"
+    :class="ouverte && 'rounded-xl bg-poignee!'"
+  >
     <component
       :is="onOuvrir ? 'button' : 'div'"
       :type="onOuvrir && 'button'"
+      :aria-current="ouverte || undefined"
       class="flex min-h-16 min-w-0 flex-1 items-center gap-3 rounded-xl text-left"
       :class="onOuvrir && [UX_APPUI, UX_FOCUS]"
       @click="onOuvrir?.()"

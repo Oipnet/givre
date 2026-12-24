@@ -5,7 +5,7 @@ import type { RouteLocationRaw } from 'vue-router'
  * En-tête bleu bordé de givre. `actions` reçoit des UxBoutonIcone,
  * l'emplacement par défaut des UxOnglets ou un état comme « Hors ligne ».
  * `recherche` reçoit un UxBarreAction, visible sur grand écran seulement.
- * Sur grand écran, il suit la disposition de son UxEcran.
+ * Sur grand écran, il suit la disposition de son UxEcran. Dans un UxVolet, il se réduit au titre et à une croix.
  */
 defineProps<{
   titre: string
@@ -13,10 +13,34 @@ defineProps<{
   /** Écran où mène le bouton « Retour ». Sans lui, pas de bouton. */
   retour?: RouteLocationRaw
 }>()
+
+const fermer = inject(UX_VOLET, undefined)
 </script>
 
 <template>
   <header
+    v-if="fermer"
+    class="flex items-start gap-3 py-4 pr-4 pl-5"
+  >
+    <div class="min-w-0 flex-1 pt-1.5">
+      <h2 class="text-3xl leading-tight font-bold tracking-tight wrap-break-word">
+        {{ titre }}
+      </h2>
+      <p
+        v-if="sousTitre"
+        class="pt-1 text-discret"
+      >
+        {{ sousTitre }}
+      </p>
+    </div>
+    <UxBoutonIcone
+      icone="fermer"
+      libelle="Fermer le volet"
+      @click="fermer()"
+    />
+  </header>
+  <header
+    v-else
     class="relative bg-entete pt-[max(1rem,env(safe-area-inset-top))] text-entete-encre moities:flex moities:flex-col moities:justify-between moities:gap-8 moities:overflow-hidden moities:pt-16"
   >
     <div

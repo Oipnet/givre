@@ -30,6 +30,8 @@ const pairs = [
   ['encre', 'fond'],
   ['fond', 'encre'],
   ['encre', 'tiroir'],
+  ['encre', 'poignee'],
+  ['discret', 'poignee'],
   ['discret', 'fond'],
   ['discret', 'tiroir'],
   ['discret', 'trait'],

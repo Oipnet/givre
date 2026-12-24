@@ -102,3 +102,60 @@ test('« / » place le curseur dans le champ, qui le garde pendant la recherche'
   await expect(products).toBeHidden()
   await expect(page.getByText('Pavés de saumon')).toBeVisible()
 })
+
+test('la fiche s’ouvre dans un volet, à côté du stock', async ({ page }) => {
+  await signIn(page)
+  await page.goto('/')
+  const row = page.getByRole('button', { name: /^4 Pavés de saumon/ })
+  const sheet = page.getByRole('complementary', { name: 'Fiche du produit' })
+
+  await row.click()
+  await expect(sheet.getByRole('heading', { name: 'Pavés de saumon' })).toBeVisible()
+  await expectSideBySide(row, sheet)
+  await expect(row).toHaveAttribute('aria-current', 'true')
+
+  await sheet.getByRole('link', { name: 'Modifier' }).click()
+  await expect(page).toHaveURL('/produits/i1/modifier')
+  await page.getByRole('link', { name: 'Retour' }).click()
+  await expect(sheet).toBeVisible()
+
+  await page.keyboard.press('Escape')
+  await expect(sheet).toBeHidden()
+  await expect(page).toHaveURL('/')
+})
+
+test('sortir la dernière unité ferme le volet, et « Annuler » reste proposé', async ({ page }) => {
+  await signIn(page, { '/api/households/foyer/items': [{ ...responses['/api/households/foyer/items'][0], quantity: 1, balance: 1 }] })
+  await page.route(url => url.pathname.endsWith('/movements'), route => route.fulfill({ status: 201, json: {} }))
+  await page.goto('/?produit=i1')
+  const sheet = page.getByRole('complementary')
+
+  await sheet.getByRole('button', { name: 'Sortir 1' }).click()
+  await expect(sheet).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Annuler' })).toBeVisible()
+})
+
+test('un produit cherché se range dans le volet, sans quitter la recherche', async ({ page }) => {
+  await signIn(page)
+  await page.goto('/')
+  await page.getByRole('textbox', { name: 'Chercher ou ajouter' }).fill('3 saumon')
+  await page.getByRole('list', { name: 'Produits à ajouter' }).getByRole('button', { name: /Pavés de saumon/ }).click()
+
+  const sheet = page.getByRole('complementary', { name: 'Produit à ranger' })
+  await expect(sheet.getByRole('button', { name: 'Ranger' })).toBeInViewport()
+  await expectSideBySide(page.getByRole('heading', { name: 'Oui, il en reste 4' }), sheet)
+
+  await sheet.getByRole('button', { name: 'Fermer le volet' }).click()
+  await expect(sheet).toBeHidden()
+  await expect(page.getByRole('heading', { name: 'Oui, il en reste 4' })).toBeVisible()
+})
+
+test('une fenêtre trop étroite pour le volet ouvre la page', async ({ page }) => {
+  await signIn(page)
+  await page.goto('/?produit=i1')
+  await expect(page.getByRole('complementary')).toBeVisible()
+
+  await page.setViewportSize({ width: 800, height: 900 })
+  await expect(page).toHaveURL('/produits/i1')
+  await expect(page.getByRole('heading', { name: 'Pavés de saumon' })).toBeVisible()
+})
