@@ -212,6 +212,20 @@ function deplacer(index: number, vers: number) {
       titre="Ajouter"
       sous-titre="Écrivez un nom, ou reprenez un produit."
     />
+    <UxResultats libelle="En stock">
+      <UxLigneArticle
+        nom="Blancs de poulet"
+        :quantite="2"
+        :echeance="{ etat: 'bientot', texte: 'Encore 6 j' }"
+        lieu="Garage, Tiroir 1 (haut)"
+      />
+      <UxLigneArticle
+        nom="Poulet entier"
+        :quantite="1"
+        :echeance="{ etat: 'bon', texte: 'Jusqu’à juin 2027' }"
+        lieu="Cuisine, Tiroir 2"
+      />
+    </UxResultats>
     <UxPropositions
       libelle="Produits à ajouter"
       :propositions="propositions"

@@ -23,11 +23,15 @@ export function deadline(bestBefore: string, now = today()): Deadline {
   return { etat: 'bon', texte: `Jusqu’à ${monthAndYear.format(Date.parse(bestBefore))}` }
 }
 
+/** Le plus urgent en premier. */
+export const byDeadline = (a: Item, b: Item) =>
+  a.bestBefore.localeCompare(b.bestBefore) || a.name.localeCompare(b.name, 'fr')
+
 /** Les articles en stock, rangés par identifiant d'emplacement. Dans chacun, le plus urgent est en premier. */
 export function stockByCompartment(items: readonly Item[]): Map<string, Item[]> {
   const inStock = items
     .filter(({ quantity }) => quantity > 0)
-    .sort((a, b) => a.bestBefore.localeCompare(b.bestBefore) || a.name.localeCompare(b.name, 'fr'))
+    .sort(byDeadline)
 
   // Map.groupBy ferait pareil, mais il manque avant iOS 17.4.
   const stock = new Map<string, Item[]>()
