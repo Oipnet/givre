@@ -12,6 +12,8 @@
  */
 const { disposition = 'colonne' } = defineProps<{
   disposition?: 'colonne' | 'large' | 'moities'
+  /** Le pied disparaît sur grand écran, où l'en-tête le remplace. */
+  piedTelephone?: boolean
 }>()
 
 defineSlots<{
@@ -48,12 +50,13 @@ const CLASSES = {
       <slot />
     </main>
     <div class="sticky bottom-0 z-10 moities:static moities:col-start-2 moities:row-start-3">
-      <div class="absolute inset-x-3 bottom-full mb-2 lg:mx-auto lg:max-w-lg">
+      <div class="absolute inset-x-3 bottom-full mb-2 lg:mx-auto lg:mb-6 lg:max-w-lg">
         <slot name="message" />
       </div>
       <div
         v-if="$slots.pied"
         class="border-t border-trait bg-fond px-3.5 pt-3.5 pb-[max(1.25rem,env(safe-area-inset-bottom))] moities:border-t-0 moities:pt-0"
+        :class="piedTelephone && 'lg:hidden'"
       >
         <div class="lg:mx-auto lg:max-w-(--largeur) lg:px-4">
           <slot name="pied" />

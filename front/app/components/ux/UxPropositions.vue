@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Produits à ajouter en un appui, collés au bas de l'écran : juste au-dessus du champ et du clavier,
- * sous le pouce. Se place dans UxEcran, dont il prend la hauteur libre.
+ * sous le pouce. Sur grand écran, sous l'en-tête, en colonnes. Se place dans UxEcran, dont il prend la hauteur libre.
  */
 defineProps<{
   libelle: string
@@ -14,7 +14,7 @@ const emit = defineEmits<{ choisir: [nom: string] }>()
 <template>
   <ul
     :aria-label="libelle"
-    class="flex flex-1 flex-col justify-end gap-2"
+    class="flex flex-1 flex-col justify-end gap-2 lg:grid lg:flex-none lg:grid-cols-[repeat(auto-fill,minmax(20rem,1fr))]"
   >
     <li
       v-for="{ nom, detail } in propositions"

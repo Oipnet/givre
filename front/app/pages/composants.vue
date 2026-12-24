@@ -319,6 +319,17 @@ function deplacer(index: number, vers: number) {
     <UxSelonEcran sur="ordinateur">
       <UxTexte>Ce texte ne se voit que sur grand écran.</UxTexte>
     </UxSelonEcran>
+    <UxColonnes>
+      <UxCongelateur
+        nom="Garage"
+        choisi
+      >
+        <UxTiroir nom="Étagère" />
+      </UxCongelateur>
+      <UxCongelateur nom="Cave, visible sur grand écran">
+        <UxTiroir nom="Étagère" />
+      </UxCongelateur>
+    </UxColonnes>
     <UxDessinCongelateur />
 
     <UxTexte niveau="section">

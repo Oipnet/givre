@@ -4,6 +4,7 @@ import type { RouteLocationRaw } from 'vue-router'
 /**
  * En-tête bleu bordé de givre. `actions` reçoit des UxBoutonIcone,
  * l'emplacement par défaut des UxOnglets ou un état comme « Hors ligne ».
+ * `recherche` reçoit un UxBarreAction, visible sur grand écran seulement.
  * Sur grand écran, il suit la disposition de son UxEcran.
  */
 defineProps<{
@@ -33,9 +34,18 @@ defineProps<{
         />
       </div>
       <div class="flex items-center gap-2 pr-3 pl-5 lg:min-w-0 lg:flex-1 lg:p-0">
-        <h1 class="min-w-0 flex-1 text-3xl leading-tight font-bold tracking-tight wrap-break-word lg:text-4xl moities:text-5xl xl:moities:text-6xl">
+        <h1
+          class="min-w-0 flex-1 text-3xl leading-tight font-bold tracking-tight wrap-break-word lg:text-4xl moities:text-5xl xl:moities:text-6xl"
+          :class="$slots.recherche && 'lg:flex-none lg:pr-4'"
+        >
           {{ titre }}
         </h1>
+        <div
+          v-if="$slots.recherche"
+          class="hidden lg:mr-auto lg:block lg:max-w-xl lg:flex-1"
+        >
+          <slot name="recherche" />
+        </div>
         <slot name="actions" />
       </div>
       <p

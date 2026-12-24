@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import type { Freezer } from '../shared/types/household'
+import type { Item } from '../shared/types/item'
 
 // Seule la mise en page est vérifiée ici : les réponses du serveur sont simulées.
 const freezers: Freezer[] = [
@@ -11,7 +12,19 @@ const responses = {
   '/api/me': { id: 'arnaud', email: 'arnaud@example.com', firstName: 'Arnaud' },
   '/api/households': [{ id: 'foyer', name: 'La maison' }],
   '/api/households/foyer/freezers': freezers,
-  '/api/households/foyer/items': [],
+  '/api/households/foyer/items': [{
+    id: 'i1',
+    compartmentId: 'g1',
+    name: 'Pavés de saumon',
+    category: 'fish',
+    frozenOn: '2026-12-01',
+    bestBefore: '2099-06-01',
+    bestBeforeManual: false,
+    weight: null,
+    addedBy: 'Arnaud',
+    quantity: 4,
+    balance: 4,
+  }] satisfies Item[],
   '/api/households/foyer/invitations': [],
   '/api/households/foyer/members': [{ id: 'm1', userId: 'arnaud', firstName: 'Arnaud', role: 'owner' }],
 }
@@ -56,4 +69,34 @@ test('le foyer montre ses membres et ses congélateurs côte à côte', async ({
   await expectSideBySide(page.getByRole('heading', { name: 'Membres' }), page.getByRole('heading', { name: 'Congélateurs' }))
   await page.getByRole('link', { name: /^Garage/ }).click()
   await expect(page).toHaveURL('/congelateurs/garage')
+})
+
+test('l’accueil montre tous les congélateurs côte à côte', async ({ page }) => {
+  await signIn(page)
+  await page.goto('/')
+
+  await expectSideBySide(page.getByRole('heading', { name: 'Cuisine' }), page.getByRole('heading', { name: 'Garage' }))
+  await expect(page.getByText('Pavés de saumon')).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Congélateurs' })).toBeHidden()
+})
+
+test('« / » place le curseur dans le champ, qui le garde pendant la recherche', async ({ page }) => {
+  await signIn(page)
+  await page.goto('/')
+  const field = page.getByRole('textbox', { name: 'Chercher ou ajouter' })
+  const products = page.getByRole('list', { name: 'Produits à ajouter' })
+  await expect(field).toBeVisible()
+
+  await page.keyboard.press('/')
+  await expect(field).toBeFocused()
+  await expect(page.getByRole('heading', { name: 'Garage' })).toBeVisible()
+
+  await page.keyboard.type('saumon')
+  await expect(field).toHaveValue('saumon')
+  await expect(field).toBeFocused()
+  await expect(products).toContainText('Pavés de saumon')
+
+  await field.clear()
+  await expect(products).toBeHidden()
+  await expect(page.getByText('Pavés de saumon')).toBeVisible()
 })
