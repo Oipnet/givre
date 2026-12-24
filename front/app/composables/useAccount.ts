@@ -1,26 +1,50 @@
 import { FetchError } from 'ofetch'
 
+/** Vrai quand le serveur a répondu que personne n'est connecté. */
+const signedOut = ref(false)
+
 /** Le compte connecté. `undefined` tant que le serveur ne l'a pas dit, `null` sans connexion. */
 export function useAccount() {
-  const account = useState<Account | null | undefined>('account', () => undefined)
+  const { data, store } = useLocal()
+  const account = computed(() => data.value.account ?? (signedOut.value ? null : undefined))
 
+  /** Demande le compte au serveur. L'appareil le garde ensuite, pour s'ouvrir sans réseau. */
   async function load() {
     try {
-      account.value = await $fetch<Account>('/api/me')
+      const loaded = await $fetch<Account>('/api/me')
+      signedOut.value = false
+      await store.signIn(loaded)
     }
     catch (error) {
       // Sans réseau ou pendant une panne, on ne sait pas : la personne n'est pas renvoyée à la connexion.
-      if (error instanceof FetchError && error.statusCode === 401) account.value = null
+      if (!(error instanceof FetchError) || error.statusCode !== 401) return
+      signedOut.value = true
+      await store.expire()
     }
   }
 
-  async function logout() {
-    await $fetch('/api/auth/logout', { method: 'POST' })
-    account.value = null
-    // Rien d'un compte ne doit rester pour le suivant.
-    clearNuxtState(['household', 'freezers', 'items', 'undo-message', 'undo-action'])
+  /** À appeler après une connexion : ce n'est pas forcément la même personne qu'avant. */
+  async function signedIn() {
+    signedOut.value = false
+    await store.expire()
+  }
+
+  /** Le serveur n'accepte plus la session. Ce qui n'est pas envoyé reste sur l'appareil. */
+  async function endSession() {
+    signedOut.value = true
+    await store.expire()
     await navigateTo('/connexion')
   }
 
-  return { account, load, logout }
+  /** Efface aussi les données de l'appareil, et les changements pas encore envoyés. */
+  async function logout() {
+    await $fetch('/api/auth/logout', { method: 'POST' })
+    signedOut.value = true
+    await store.clear()
+    // Rien d'un compte ne doit rester pour le suivant.
+    clearNuxtState(['no-household', 'chosen-freezer', 'undo-message', 'undo-action'])
+    await navigateTo('/connexion')
+  }
+
+  return { account, load, signedIn, endSession, logout }
 }

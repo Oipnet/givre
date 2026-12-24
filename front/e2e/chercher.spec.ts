@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import type { NewItem } from '../shared/types/item'
 import { expect, test } from '@playwright/test'
-import { signUpWithFreezers } from './helpers'
+import { answerSync, signUpWithFreezers } from './helpers'
 
 const field = (page: Page) => page.getByRole('textbox', { name: 'Chercher ou ajouter' })
 const answer = (page: Page) => page.getByRole('heading', { level: 1 })
@@ -29,16 +29,18 @@ async function openStock(page: Page) {
     addedBy: 'Camille',
     quantity,
     balance: quantity,
+    photoId: null,
   })
-  await page.route('**/api/households/*/items', route => route.fulfill({
-    json: [
+  await answerSync(page, {
+    freezers,
+    items: [
       item(0, 'Poulet entier', 'poultry', day(200), 1),
       item(1, 'Blancs de poulet', 'poultry', day(5), 5),
       item(1, 'Épinards', 'vegetables', day(100), 3),
       item(0, 'Soupe de potiron', 'homemade', day(-4), 2),
       item(0, 'Lasagnes', 'homemade', day(30), 0),
     ],
-  }))
+  })
   await page.reload()
   await expect(page.getByRole('region', { name: 'Tiroir 1 (haut)' })).toContainText('Poulet entier')
 }

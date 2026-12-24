@@ -11,13 +11,13 @@ const scope = ref<'product' | 'household'>(product ? 'product' : 'household')
 const oneProduct = computed(() => scope.value === 'product')
 
 const { household } = useHousehold()
-const { freezers, load: loadFreezers } = useFreezers()
+const { freezers } = useFreezers()
 const { items, load: loadItems } = useItems()
 const { movements, hasMore, load, loadMore } = useHistory(() => oneProduct.value ? product : undefined)
 
 const loading = useSubmission(async () => {
   // Les articles d'abord : ils disent quels lots composent le produit.
-  await Promise.all([loadFreezers(), loadItems()])
+  await loadItems()
   await load()
 })
 const changing = useSubmission((action: () => Promise<void>) => action())

@@ -1,5 +1,6 @@
 import type { APIRequestContext, Page } from '@playwright/test'
 import type { Item, NewItem, NewMovement } from '../shared/types/item'
+import type { Change, SyncRequest, SyncResponse } from '../shared/types/sync'
 import { expect } from '@playwright/test'
 import { uuidv7 } from '../app/lib/uuid'
 
@@ -52,8 +53,41 @@ export async function signUpWithFreezers(page: Page, freezers: string[]) {
   return email
 }
 
-/** Les articles du foyer, tels que le serveur les a enregistrés. */
+/** Nombre de changements que l'appareil n'a pas encore envoyés. */
+export const countWaiting = (page: Page) => page.evaluate(() => new Promise<number>((resolve, reject) => {
+  const opening = indexedDB.open('givre')
+  opening.onerror = () => reject(opening.error)
+  opening.onsuccess = () => {
+    const counting = opening.result.transaction('queue').objectStore('queue').count()
+    counting.onsuccess = () => {
+      opening.result.close()
+      resolve(counting.result)
+    }
+  }
+}))
+
+/** Simule la réponse du serveur à toute synchronisation. */
+export function answerSync(page: Page, response: Partial<SyncResponse> | ((changes: Change[]) => Partial<SyncResponse>)) {
+  return page.route('**/api/households/*/sync', (route) => {
+    const { changes } = route.request().postDataJSON() as SyncRequest
+    const json: SyncResponse = {
+      cursor: 'simulé',
+      reset: true,
+      refused: [],
+      adjusted: [],
+      items: [],
+      movements: [],
+      freezers: [],
+      ...(typeof response === 'function' ? response(changes) : response),
+    }
+    return route.fulfill({ json })
+  })
+}
+
+/** Les articles du foyer, tels que le serveur les a enregistrés, une fois la file de l'appareil envoyée. */
 export async function readItems(page: Page): Promise<Item[]> {
+  // Après une coupure, l'envoi reprend au bout de quelques secondes.
+  await expect.poll(() => countWaiting(page), { timeout: 15_000 }).toBe(0)
   const [household] = await (await page.request.get('/api/households')).json()
   return (await page.request.get(`/api/households/${household.id}/items`)).json()
 }

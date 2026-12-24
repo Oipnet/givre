@@ -3,7 +3,7 @@
  * Photo facultative. Sans `source`, un bouton propose d'en ajouter une : le téléphone ouvre l'appareil photo ou ses images.
  * Il faut toucher « Retirer » deux fois.
  */
-defineProps<{
+const { source } = defineProps<{
   source?: string
   /** Ce que montre la photo, pour les lecteurs d'écran. */
   description: string
@@ -14,6 +14,11 @@ const emit = defineEmits<{ choisir: [fichier: File], retirer: [] }>()
 
 const champ = useTemplateRef('champ')
 const demande = ref(false)
+/** Sans réseau, seules les photos déjà vues sur cet appareil s'affichent. */
+const absente = ref(false)
+watch(() => source, () => {
+  absente.value = false
+})
 
 function lire() {
   const fichier = champ.value?.files?.[0]
@@ -39,10 +44,18 @@ function retirer() {
       @change="lire"
     >
     <template v-if="source">
+      <p
+        v-if="absente"
+        class="rounded-2xl bg-tiroir p-4 text-discret"
+      >
+        La photo s’affichera au retour du réseau.
+      </p>
       <img
+        v-else
         :src="source"
         :alt="description"
         class="max-h-96 w-full rounded-2xl bg-tiroir object-cover"
+        @error="absente = true"
       >
       <div class="grid grid-cols-2 gap-1.5">
         <UxBouton

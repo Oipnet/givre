@@ -2,34 +2,36 @@ import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import type { Freezer } from '../shared/types/household'
 import type { Item } from '../shared/types/item'
+import { answerSync } from './helpers'
 
 // Seule la mise en page est vérifiée ici : les réponses du serveur sont simulées.
 const freezers: Freezer[] = [
   { id: 'cuisine', name: 'Cuisine', compartments: [{ id: 'c1', name: 'Tiroir 1 (haut)' }, { id: 'c2', name: 'Tiroir 2 (bas)' }] },
   { id: 'garage', name: 'Garage', compartments: [{ id: 'g1', name: 'Tiroir' }] },
 ]
+const items: Item[] = [{
+  id: 'i1',
+  compartmentId: 'g1',
+  name: 'Pavés de saumon',
+  category: 'fish',
+  frozenOn: '2026-12-01',
+  bestBefore: '2099-06-01',
+  bestBeforeManual: false,
+  weight: null,
+  addedBy: 'Arnaud',
+  quantity: 4,
+  balance: 4,
+  photoId: null,
+}]
 const responses = {
   '/api/me': { id: 'arnaud', email: 'arnaud@example.com', firstName: 'Arnaud' },
   '/api/households': [{ id: 'foyer', name: 'La maison' }],
-  '/api/households/foyer/freezers': freezers,
-  '/api/households/foyer/items': [{
-    id: 'i1',
-    compartmentId: 'g1',
-    name: 'Pavés de saumon',
-    category: 'fish',
-    frozenOn: '2026-12-01',
-    bestBefore: '2099-06-01',
-    bestBeforeManual: false,
-    weight: null,
-    addedBy: 'Arnaud',
-    quantity: 4,
-    balance: 4,
-  }] satisfies Item[],
   '/api/households/foyer/invitations': [],
   '/api/households/foyer/members': [{ id: 'm1', userId: 'arnaud', firstName: 'Arnaud', role: 'owner' }],
 }
 
-async function signIn(page: Page, changes: Partial<Record<keyof typeof responses, unknown>> = {}) {
+async function signIn(page: Page, changes: Partial<Record<keyof typeof responses, unknown>> = {}, stock = items) {
+  await answerSync(page, { freezers, items: stock })
   for (const [path, json] of Object.entries({ ...responses, ...changes })) {
     await page.route(url => url.pathname === path, route => route.fulfill({ json }))
   }
@@ -125,8 +127,7 @@ test('la fiche s’ouvre dans un volet, à côté du stock', async ({ page }) =>
 })
 
 test('sortir la dernière unité ferme le volet, et « Annuler » reste proposé', async ({ page }) => {
-  await signIn(page, { '/api/households/foyer/items': [{ ...responses['/api/households/foyer/items'][0], quantity: 1, balance: 1 }] })
-  await page.route(url => url.pathname.endsWith('/movements'), route => route.fulfill({ status: 201, json: {} }))
+  await signIn(page, {}, [{ ...items[0]!, quantity: 1, balance: 1 }])
   await page.goto('/?produit=i1')
   const sheet = page.getByRole('complementary')
 

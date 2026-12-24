@@ -109,21 +109,19 @@ test('la date limite se calcule, puis garde la valeur choisie', async ({ page })
 
 test('une réponse perdue ne fait rien compter deux fois', async ({ page }) => {
   await signUpWithFreezers(page, ['Cuisine'])
-  await page.goto('/ajouter?nom=Pain')
-  // Le serveur enregistre l'entrée, mais sa réponse n'arrive pas.
-  await page.route('/api/movements', async (route) => {
+  await page.goto('/ajouter?nom=Pain&quantite=2')
+  // Le serveur enregistre le produit, mais sa réponse n'arrive pas.
+  await page.waitForLoadState('networkidle')
+  await page.route('**/api/households/*/sync', async (route) => {
     await route.fetch()
     await route.abort()
-  }, { times: 3 })
+  }, { times: 1 })
 
   await page.getByRole('button', { name: 'Ranger' }).click()
-  await expect(page.getByRole('alert')).toHaveText('Pas de réponse. Vérifiez le réseau, puis réessayez.')
-  await page.getByRole('button', { name: 'Un de plus, Pain' }).click()
-  await page.getByRole('textbox', { name: 'Nom' }).fill('Pain complet')
-  await page.getByRole('button', { name: 'Ranger' }).click()
-
   await expect(page).toHaveURL('/')
-  expect(await readItems(page)).toMatchObject([{ name: 'Pain complet', quantity: 2 }])
+  await page.getByRole('button', { name: 'Sortir 1 Pain' }).click()
+  await expect(page.getByText('Pain : il en reste 1')).toBeVisible()
+  expect(await readItems(page)).toMatchObject([{ name: 'Pain', quantity: 1 }])
 })
 
 test('la recherche se ferme avec sa croix ou le bouton retour', async ({ page }) => {

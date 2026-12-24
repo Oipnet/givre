@@ -3,10 +3,9 @@ import { placeName } from '~/lib/suggestions'
 
 /** Un produit dans son tiroir, à partir de l'identifiant d'un de ses lots. */
 export function useProduct(itemId: () => string) {
-  const { freezers, load: loadFreezers } = useFreezers()
-  const { items, load: loadItems } = useItems()
-
-  const load = () => Promise.all([loadFreezers(), loadItems()])
+  const { freezers, load } = useFreezers()
+  const { items } = useItems()
+  const { sync } = useSync()
 
   const item = computed(() => items.value?.find(({ id }) => id === itemId()))
   const line = computed(() => items.value && lineOf(items.value, itemId()))
@@ -19,16 +18,18 @@ export function useProduct(itemId: () => string) {
   const pictured = computed(() => lineItems(items.value ?? [], itemId()).find(({ photoId }) => photoId))
   const photo = computed(() => pictured.value && `/api/items/${pictured.value.id}/photo?v=${pictured.value.photoId}`)
 
+  // Une photo ne part pas sans réseau. La première synchronisation envoie l'article s'il attend encore.
   async function savePhoto(file: File) {
     const body = await shrinkPhoto(file)
+    await sync()
     await $fetch(`/api/items/${pictured.value?.id ?? itemId()}/photo`, { method: 'PUT', body })
-    await loadItems()
+    await sync()
   }
 
   async function removePhoto() {
     if (!pictured.value) return
     await $fetch(`/api/items/${pictured.value.id}/photo`, { method: 'DELETE' })
-    await loadItems()
+    await sync()
   }
 
   return { load, item, line, lots, single, place, photo, savePhoto, removePhoto }

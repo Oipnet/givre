@@ -10,7 +10,7 @@ const id = String(useRoute().params.id)
 const card = useSheetAddress(id)
 const { household } = useHousehold()
 const { freezers } = useFreezers()
-const { update, load: loadItems } = useItems()
+const { update } = useItems()
 const { load, item, place } = useProduct(() => id)
 
 const draft = ref<Draft>()
@@ -32,8 +32,6 @@ const saving = useSubmission(async () => {
   if (!draft.value || !original || Object.keys(errors.value).length) return
 
   await update(draft.value, original)
-  // Le lot est enregistré : une panne ici ne doit pas inviter à recommencer.
-  await loadItems().catch(() => {})
   const from = String(router.options.history.state.back ?? '')
   if (from === card || from.startsWith('/produits/')) router.back()
   else await navigateTo(card, { replace: true })

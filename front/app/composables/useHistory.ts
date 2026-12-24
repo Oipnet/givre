@@ -10,9 +10,22 @@ const MAX_ITEMS = 100
 export function useHistory(itemId: () => string | undefined) {
   const { household } = useHousehold()
   const { items } = useItems()
+  const { store } = useLocal()
+  const { sync } = useSync()
   const movements = ref<Movement[]>()
   const limit = ref(PAGE)
   const hasMore = computed(() => limit.value < MAX && movements.value?.length === limit.value)
+
+  /** Sans réseau, ce que l'appareil connaît : ses derniers mouvements, et ceux qui attendent d'être envoyés. */
+  async function read(limit: number, lots?: string[]) {
+    try {
+      await sync()
+      return await $fetch<Movement[]>(`/api/households/${household.value!.id}/movements`, { query: { limit, item: lots?.slice(0, MAX_ITEMS) } })
+    }
+    catch {
+      return store.movements(limit, lots)
+    }
+  }
 
   /** À appeler une fois les articles chargés. */
   async function load(wanted = PAGE) {
@@ -22,8 +35,8 @@ export function useHistory(itemId: () => string | undefined) {
     do {
       id = itemId()
       // Un UUID v7 commence par son heure de création : les lots les plus récents passent d'abord.
-      const item = id && lineItems(items.value ?? [], id).map(({ id }) => id).sort().reverse().slice(0, MAX_ITEMS)
-      loaded = await $fetch<Movement[]>(`/api/households/${household.value.id}/movements`, { query: { limit: wanted, item: item || undefined } })
+      const lots = id ? lineItems(items.value ?? [], id).map(({ id }) => id).sort().reverse() : undefined
+      loaded = await read(wanted, lots?.length ? lots : undefined)
       // La personne a pu changer d'historique pendant l'attente : il faut alors lire l'autre.
     } while (id !== itemId())
     movements.value = loaded
