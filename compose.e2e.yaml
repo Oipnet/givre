@@ -1,5 +1,11 @@
-# Ajouté à la production par l'intégration continue, pour lire les emails envoyés.
+# Ajouté à la production par l'intégration continue.
 services:
+  app:
+    # Les tests passent en HTTP : le port 443 de la machine peut être déjà pris.
+    ports: !override
+      - '80:80'
+
+  # Pour lire les emails envoyés.
   mailpit:
     image: axllent/mailpit:v1
     ports:
