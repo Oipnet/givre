@@ -33,8 +33,9 @@ export function useFreezers() {
     await load()
   }
 
-  async function remove(kind: Kind, id: string) {
-    await $fetch(`/api/${kind}/${id}`, { method: 'DELETE' })
+  /** `moveTo` : l'emplacement où vont les articles. Sans lui, le serveur répond 409 s'il en reste. */
+  async function remove(kind: Kind, id: string, moveTo?: string) {
+    await $fetch(`/api/${kind}/${id}`, { method: 'DELETE', query: { moveTo } })
     await load()
   }
 

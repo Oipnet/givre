@@ -58,7 +58,7 @@ Une page charge ses données par un composable (`app/composables/`). Les types �
 - `HouseholdIsolationTest` parcourt toutes les opérations de l'API et échoue tant qu'une nouvelle ressource n'a pas d'exemple dans `createHouseholdData()`, ou une création de corps dans `creations()`.
 - Les ressources de l'API sont dans `src/ApiResource/` ou `src/Entity/`, leurs providers et processors dans `src/State/`.
 - Une création sous un parent (`POST /households/{householdId}/freezers`) prend `ParentProvider` comme provider : un parent d'un autre foyer répond 404. Son corps est une classe `New…` de `src/ApiResource/`.
-- Un congélateur a toujours au moins un emplacement, et un article se range dans un emplacement. `Positioned` gère l'ordre : `PATCH {"position": n}`.
+- Un congélateur a toujours au moins un emplacement, et un article se range dans un emplacement. `Positioned` gère l'ordre : `PATCH {"position": n}`. Retirer un emplacement ou un congélateur où il reste des articles répond 409 tant que `?moveTo=` ne dit pas où les mettre (`ItemRelocator`).
 - **Le stock est la somme des mouvements**, dont la quantité est signée (sortie : -1). Il n'est enregistré nulle part et ne se modifie qu'avec `POST /movements`. `StockReader` le calcule pour une liste d'articles en une requête.
 - Une sortie qui dépasse le stock est acceptée, car elle a pu avoir lieu hors ligne. L'article montre alors `quantity` à 0, et `balance` garde la somme exacte, négative. Une correction vaut « quantité comptée - `balance` ».
 - Un article et un mouvement sont créés avec un UUID v7 choisi par le client. `ReplayableCreation` rend la donnée déjà créée quand la même demande revient, et 409 si l'identifiant sert à autre chose. L'utiliser pour toute création que le client peut renvoyer.

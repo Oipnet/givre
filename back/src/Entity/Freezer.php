@@ -11,6 +11,7 @@ use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Link;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
 use App\ApiResource\NewFreezer;
 use App\State\CreateFreezerProcessor;
 use App\State\DeleteFreezerProcessor;
@@ -43,7 +44,10 @@ use Symfony\Component\Validator\Constraints as Assert;
         ),
         new Get(),
         new Patch(denormalizationContext: ['groups' => ['freezer:write', 'position:write']]),
-        new Delete(processor: DeleteFreezerProcessor::class),
+        new Delete(
+            parameters: ['moveTo' => new QueryParameter(description: 'Emplacement où vont les articles', schema: ['type' => 'string', 'format' => 'uuid'])],
+            processor: DeleteFreezerProcessor::class,
+        ),
     ],
     normalizationContext: ['groups' => ['freezer:read']],
 )]
