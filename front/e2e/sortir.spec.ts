@@ -115,6 +115,7 @@ test('une sortie refusée par le serveur revient à l’écran, avec un avis, et
   expect((await readItems(page)).map(({ name, balance }) => [name, balance])).toEqual(expect.arrayContaining([['Glace', 2], ['Soupe', 2]]))
 
   await notice.getByRole('button', { name: 'Compris' }).click()
+  await expect(notice).toBeHidden()
   await page.reload()
   await expect(drawer(page)).toContainText('Glace')
   await expect(notice).toBeHidden()

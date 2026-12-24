@@ -73,6 +73,8 @@ test('l’appli fermée puis rouverte sans réseau garde ce qui a été fait', a
   await context.setOffline(true)
   await takeOut(page, 'Pain').click()
   await expect(drawer(page)).toContainText(/1\s*Pain/)
+  // L'écran change avant l'écriture sur l'appareil, qui suit de quelques millisecondes.
+  await expect.poll(() => countWaiting(page)).toBe(1)
   await page.reload()
   await expect(drawer(page)).toContainText(/1\s*Pain/)
   await takeOut(page, 'Pain').click()

@@ -65,6 +65,24 @@ test('« 6 steaks » en range six d’un coup, ajoutés à ceux du tiroir', asyn
   await expect(drawer.getByRole('button', { name: 'Sortir 1 Steaks hachés' })).toHaveCount(1)
 })
 
+test('valider juste après avoir écrit ouvre le rangement, et le retour retrouve la recherche', async ({ page }) => {
+  await signUpWithFreezers(page, ['Cuisine'])
+  await page.reload()
+  await expect(page.getByRole('region', { name: 'Tiroir 1 (haut)' })).toBeVisible()
+
+  // Sans rien attendre entre ces gestes : la recherche est encore en train de s'ouvrir.
+  await field(page).click()
+  await field(page).fill('gâteau de mamie')
+  await field(page).press('Enter')
+  await expect(page.getByRole('heading', { name: 'Gâteau de mamie' })).toBeVisible()
+
+  await page.goBack()
+  await expect(field(page)).toHaveValue('gâteau de mamie')
+  await page.goBack()
+  await expect(page).toHaveURL('/')
+  await expect(field(page)).toHaveValue('')
+})
+
 test('un nom libre se range aussi, et « Annuler » le retire', async ({ page }) => {
   await signUpWithFreezers(page, ['Cuisine'])
 

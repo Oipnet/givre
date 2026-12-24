@@ -76,7 +76,15 @@ watch(searching, (open) => {
   filter.value = 'all'
 })
 
-const search = () => searching.value || navigateTo({ query: { q: '' } })
+// Pendant qu'une page se prépare, Nuxt ignore tout autre navigateTo. Taper puis valider aussitôt perdrait la touche Entrée :
+// quitter la recherche attend donc la fin de son ouverture.
+let opening: Promise<unknown> | undefined
+function search() {
+  if (searching.value || opening) return
+  opening = Promise.resolve(navigateTo({ query: { q: '' } })).finally(() => {
+    opening = undefined
+  })
+}
 const closeSearch = () => navigateTo('/', { replace: true })
 
 /** Sur grand écran, le stock reste affiché tant que rien n'est écrit. */
@@ -130,6 +138,7 @@ const pageOf = ({ product, name, quantity }: typeof sheet.value): RouteLocationR
   : { path: '/ajouter', query: { nom: name, quantite: quantity } }
 
 async function show(next: Partial<typeof sheet.value>) {
+  await opening
   const { product = '', name = '', quantity } = next
   if (wide.value) {
     // Passer d'un produit à l'autre n'allonge pas l'historique : le retour ferme le volet.
