@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const { niveau = 'corps' } = defineProps<{
   niveau?: 'titre' | 'section' | 'corps' | 'discret'
+  centre?: boolean
 }>()
 
 const styles = {
@@ -14,7 +15,7 @@ const styles = {
 <template>
   <component
     :is="styles[niveau].balise"
-    :class="styles[niveau].classe"
+    :class="[styles[niveau].classe, centre && 'text-center']"
   >
     <slot />
   </component>

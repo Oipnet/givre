@@ -1,14 +1,10 @@
 import type { Browser, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
-import { fillRegistration, newEmail, PASSWORD, readLink } from './helpers'
+import { fillRegistration, newEmail, PASSWORD, readLink, signUp } from './helpers'
 
 /** Un propriétaire connecté, sur l'écran de son foyer. */
 async function openHousehold(page: Page, baseURL: string) {
-  const email = newEmail()
-  await page.goto('/inscription')
-  await fillRegistration(page, email, 'Arnaud')
-  await page.goto(await readLink(page.request, email))
-  await expect(page).toHaveURL('/')
+  await signUp(page, 'Arnaud')
   const response = await page.request.post('/api/households', { data: { name: 'La maison' }, headers: { origin: new URL(baseURL).origin } })
   expect(response.ok()).toBe(true)
   await page.goto('/foyer')
@@ -57,11 +53,8 @@ test('inviter un proche, qui crée son compte et rejoint le foyer, puis le retir
 })
 
 test('une personne qui a déjà un compte rejoint le foyer avec son mot de passe', async ({ page, browser, baseURL }) => {
-  const email = newEmail()
   const guest = await openAsGuest(browser, new URL('/inscription', baseURL).href)
-  await fillRegistration(guest, email, 'Sacha')
-  await guest.goto(await readLink(guest.request, email))
-  await expect(guest).toHaveURL('/')
+  const email = await signUp(guest, 'Sacha')
   await guest.context().clearCookies()
 
   await openHousehold(page, baseURL!)

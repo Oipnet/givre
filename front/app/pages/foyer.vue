@@ -45,6 +45,12 @@ onMounted(loading.submit)
     </template>
 
     <UxErreur :texte="failure" />
+    <UxBouton
+      variante="secondaire"
+      vers="/congelateurs"
+    >
+      Congélateurs et tiroirs
+    </UxBouton>
     <UxCarte titre="Membres">
       <UxLigne
         v-for="member in members"

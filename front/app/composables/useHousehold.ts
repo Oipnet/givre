@@ -10,5 +10,9 @@ export function useHousehold() {
     household.value = first ?? null
   }
 
-  return { household, load }
+  async function create(body: NewHousehold) {
+    household.value = await $fetch<Household>('/api/households', { method: 'POST', body })
+  }
+
+  return { household, load, create }
 }

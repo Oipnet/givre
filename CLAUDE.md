@@ -47,6 +47,8 @@ L'intégration continue (`.github/workflows/ci.yml`) lance ces contrôles à cha
 
 Une page exige une connexion, sauf si elle est dans la liste de `app/middleware/account.global.ts`. Un formulaire utilise `useSubmission()`, qui range les erreurs de Symfony par champ.
 
+Une page qui montre un foyer porte `middleware: 'household'` : sans foyer, l'assistant (`/bienvenue`) s'ouvre. `useHousehold()` donne le foyer courant, `useFreezers()` ses congélateurs.
+
 Une page charge ses données par un composable (`app/composables/`). Les types échangés entre `server/` et `app/` sont dans `shared/types/`.
 
 ## Règles du back
