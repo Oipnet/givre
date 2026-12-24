@@ -41,9 +41,11 @@ L'intégration continue (`.github/workflows/ci.yml`) lance ces contrôles à cha
 ## Règles du front
 
 1. **Les pages n'assemblent que des composants UX.** Dans `app/pages/`, seulement des composants `Ux*` de `app/components/ux/` : pas de balise HTML, pas de `class` ni de `style`, pas de bloc `<style>`. `<template>` est permis. La règle ESLint `givre/pages-ux` (`front/eslint/pages-ux.ts`) le vérifie. S'il manque un composant, le créer dans `components/ux/` et l'ajouter à la page de démonstration `/composants`, qui les montre tous.
-2. **Tailwind pour la mise en forme, un minimum de CSS écrit à la main.** `app/assets/css/main.css` contient le thème, clair et sombre, et rien d'autre tant que Tailwind suffit. Utiliser les couleurs du thème (`bg-fond`, `text-encre`, `bg-action`…), jamais une couleur en dur.
+2. **Tailwind pour la mise en forme, un minimum de CSS écrit à la main.** `app/assets/css/main.css` contient le thème, clair et sombre, la variante `moities:`, et rien d'autre tant que Tailwind suffit. Utiliser les couleurs du thème (`bg-fond`, `text-encre`, `bg-action`…), jamais une couleur en dur.
 3. **Le navigateur n'appelle jamais Symfony.** Il appelle une route de `server/api/`, qui appelle Symfony avec `symfony()` (`server/utils/symfony.ts`), au nom de la personne connectée. `symfonyPublic()` ne sert qu'à l'inscription et à la connexion. L'adresse de Symfony est dans `runtimeConfig` (`NUXT_SYMFONY_URL`), hors de `public`. Le port de l'API n'est pas publié en production.
 4. **La logique de synchronisation et le parseur de dictée ne dépendent pas de Vue.** Ils vont dans `app/lib/`, où ESLint refuse les imports de Vue et de Nuxt. Les tests sont dans `tests/`.
+
+Le téléphone d'abord, puis le grand écran (à partir de `lg`, 1024 px). La mise en page large est dans les composants : la page choisit `disposition` sur `UxEcran` (`colonne`, `large` ou `moities`), range ses blocs dans `UxColonnes`, et n'utilise `UxSelonEcran` que si le contenu lui-même diffère. La variante Tailwind `moities:` vise un écran en deux moitiés. `e2e/grand-ecran.spec.ts` est joué sur ordinateur, les autres parcours sur téléphone.
 
 Une page exige une connexion, sauf si elle est dans la liste de `app/middleware/account.global.ts`. Un formulaire utilise `useSubmission()`, qui range les erreurs de Symfony par champ.
 

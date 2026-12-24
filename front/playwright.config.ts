@@ -13,5 +13,8 @@ export default defineConfig({
     trace: 'on-first-retry',
     launchOptions: { executablePath: process.env.CHROMIUM_PATH },
   },
-  projects: [{ name: 'telephone', use: { ...devices['Pixel 7'] } }],
+  projects: [
+    { name: 'telephone', use: { ...devices['Pixel 7'] }, testIgnore: 'grand-ecran.spec.ts' },
+    { name: 'ordinateur', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } }, testMatch: 'grand-ecran.spec.ts' },
+  ],
 })

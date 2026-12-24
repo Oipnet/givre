@@ -13,7 +13,7 @@ onMounted(submit)
 </script>
 
 <template>
-  <UxEcran>
+  <UxEcran disposition="moities">
     <template #entete>
       <UxEntete titre="Connexion" />
     </template>
