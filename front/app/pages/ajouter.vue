@@ -2,14 +2,12 @@
 import { categoryNames } from '~/lib/categories'
 import { longDate } from '~/lib/dates'
 import type { Draft } from '~/lib/draft'
-import { draftBestBefore, draftErrors, ITEM_NAME_MAX_LENGTH, MAX_QUANTITY, newDraft } from '~/lib/draft'
+import { draftBestBefore, draftErrors, MAX_QUANTITY, newDraft } from '~/lib/draft'
 import { lineOf } from '~/lib/stock'
 import { describeProduct } from '~/lib/suggestions'
 
 /** Vérifier un produit, puis le ranger. Tout est deviné d'avance : un appui suffit pour un produit connu. */
 definePageMeta({ middleware: 'household' })
-
-const categoryOptions = categories.map(category => ({ valeur: category, libelle: categoryNames[category] }))
 
 const route = useRoute()
 const name = computed(() => String(route.query.nom ?? ''))
@@ -28,22 +26,7 @@ const loading = useSubmission(async () => {
 })
 onMounted(() => household.value && loading.submit())
 
-const freezer = computed(() => freezers.value?.find(({ compartments }) => compartments.some(({ id }) => id === draft.value?.compartmentId)))
-const freezerId = computed({
-  get: () => freezer.value?.id ?? '',
-  set: (id) => {
-    const first = freezers.value?.find(other => other.id === id)?.compartments[0]
-    if (draft.value && first && id !== freezer.value?.id) draft.value.compartmentId = first.id
-  },
-})
-
 const advisedOn = computed(() => draft.value ? draftBestBefore(draft.value) : '')
-const bestBeforeField = computed({
-  get: () => advisedOn.value,
-  set: (date) => {
-    if (draft.value) draft.value.manualBestBefore = date
-  },
-})
 
 const checked = ref(false)
 const errors = computed(() => checked.value && draft.value ? draftErrors(draft.value) : {})
@@ -55,8 +38,9 @@ const saving = useSubmission(async () => {
 
   const { itemId, name, quantity, compartmentId } = draft.value
   await add(draft.value)
-  chosenFreezer.value = freezerId.value
-  const compartment = freezer.value?.compartments.find(({ id }) => id === compartmentId)
+  const freezer = freezers.value?.find(({ compartments }) => compartments.some(({ id }) => id === compartmentId))
+  const compartment = freezer?.compartments.find(({ id }) => id === compartmentId)
+  chosenFreezer.value = freezer?.id ?? ''
   // Le produit est enregistré : une panne ici ne doit pas inviter à recommencer.
   await loadItems().catch(() => {})
   // Un même produit déjà dans ce tiroir se cumule : le message dit le total.
@@ -115,48 +99,10 @@ const failure = computed(() => saving.errors.value.message
       </UxCarte>
 
       <UxFormulaire @valider="saving.submit()">
-        <UxChoix
-          v-if="freezers && freezers.length > 1"
-          v-model="freezerId"
-          libelle="Congélateur"
-          :options="freezers.map(({ id, name: libelle }) => ({ valeur: id, libelle }))"
-        />
-        <UxChoix
-          v-model="draft.compartmentId"
-          libelle="Emplacement"
-          :options="(freezer?.compartments ?? []).map(({ id, name: libelle }) => ({ valeur: id, libelle }))"
-          :erreur="errors.compartmentId"
-        />
-        <UxChoix
-          v-model="draft.category"
-          libelle="Catégorie"
-          :options="categoryOptions"
-        />
-        <UxChamp
-          v-model="draft.name"
-          libelle="Nom"
-          autocomplete="off"
-          :maxlength="ITEM_NAME_MAX_LENGTH"
-          :erreur="errors.name"
-        />
-        <UxChamp
-          v-model="draft.weight"
-          libelle="Poids en grammes (facultatif)"
-          inputmode="numeric"
-          autocomplete="off"
-          :erreur="errors.weight"
-        />
-        <UxChamp
-          v-model="draft.frozenOn"
-          libelle="Congelé le"
-          type="date"
-          :erreur="errors.frozenOn"
-        />
-        <UxChamp
-          v-model="bestBeforeField"
-          libelle="À finir avant le"
-          type="date"
-          :erreur="errors.manualBestBefore"
+        <UxChampsArticle
+          v-model="draft"
+          :congelateurs="freezers ?? []"
+          :erreurs="errors"
         />
       </UxFormulaire>
     </template>

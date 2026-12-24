@@ -48,6 +48,7 @@ final class StockTest extends ApiTestCase
             'addedBy' => 'Camille',
             'quantity' => 0,
             'balance' => 0,
+            'photoId' => null,
         ], $item);
     }
 
@@ -309,6 +310,23 @@ final class StockTest extends ApiTestCase
         self::assertSame(new \DateTimeImmutable('2026-12-24T17:30:00Z')->getTimestamp(), new \DateTimeImmutable($movements[0]['occurredAt'])->getTimestamp());
     }
 
+    public function testLHistoriqueDuFoyerMontreLesDerniersMouvementsDeTousSesArticles(): void
+    {
+        $steaks = $this->createItemId();
+        $peas = $this->createItemId(['name' => 'Petits pois']);
+        $this->move($steaks, 'entry', 3, ['occurredAt' => '2026-12-22T09:00:00+01:00']);
+        $this->move($peas, 'entry', 2, ['occurredAt' => '2026-12-24T09:00:00+01:00']);
+        $this->move($steaks, 'exit', -1, ['occurredAt' => '2026-12-23T09:00:00+01:00']);
+        $other = self::createApiClient($this->user)->request('POST', '/api/households', ['json' => ['name' => 'Vacances']])->toArray()['id'];
+        self::assertIsString($other);
+
+        self::assertSame([2, -1, 3], $this->householdMovements());
+        self::assertSame([2, -1], $this->householdMovements('?itemsPerPage=2'));
+        self::assertSame([-1, 3], $this->householdMovements('?item[]=/api/items/'.$steaks));
+        self::assertSame([2, -1, 3], $this->householdMovements('?item[]=/api/items/'.$steaks.'&item[]=/api/items/'.$peas));
+        self::assertSame([], self::createApiClient($this->user)->request('GET', '/api/households/'.$other.'/movements')->toArray());
+    }
+
     /**
      * @param array<string, mixed> $changes
      */
@@ -452,6 +470,16 @@ final class StockTest extends ApiTestCase
         $movements = self::createApiClient($this->user)->request('GET', '/api/items/'.$itemId.'/movements')->toArray();
 
         return $movements;
+    }
+
+    /**
+     * @return array<mixed> les quantités, dans l'ordre reçu
+     */
+    private function householdMovements(string $query = ''): array
+    {
+        $path = '/api/households/'.$this->household->getId()->toRfc4122().'/movements';
+
+        return array_column(self::createApiClient($this->user)->request('GET', $path.$query)->toArray(), 'quantity');
     }
 
     private function iri(Compartment|Freezer $place): string

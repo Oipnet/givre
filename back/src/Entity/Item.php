@@ -56,6 +56,10 @@ class Item implements HouseholdOwned
      */
     private int $balance = 0;
 
+    #[ORM\OneToOne(cascade: ['persist'], orphanRemoval: true)]
+    #[ORM\JoinColumn(onDelete: 'SET NULL')]
+    private ?Photo $photo = null;
+
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(type: UuidType::NAME)]
@@ -113,11 +117,19 @@ class Item implements HouseholdOwned
      */
     public static function inHousehold(QueryBuilder $queryBuilder, array $uriVariables): void
     {
+        self::joinHousehold($queryBuilder, $queryBuilder->getRootAliases()[0], $uriVariables['householdId']);
+    }
+
+    /**
+     * Ne garde que les articles d'un foyer, dans une requête où ils portent l'alias donné.
+     */
+    public static function joinHousehold(QueryBuilder $queryBuilder, string $itemAlias, mixed $householdId): void
+    {
         $queryBuilder
-            ->join($queryBuilder->getRootAliases()[0].'.compartment', 'listed_compartment')
+            ->join($itemAlias.'.compartment', 'listed_compartment')
             ->join('listed_compartment.freezer', 'listed_freezer')
             ->andWhere('listed_freezer.household = :listed_household')
-            ->setParameter('listed_household', $uriVariables['householdId'], UuidType::NAME);
+            ->setParameter('listed_household', $householdId, UuidType::NAME);
     }
 
     public function getId(): Uuid
@@ -198,6 +210,25 @@ class Item implements HouseholdOwned
     public function setWeight(?int $weight): void
     {
         $this->weight = $weight;
+    }
+
+    public function getPhoto(): ?Photo
+    {
+        return $this->photo;
+    }
+
+    public function setPhoto(?Photo $photo): void
+    {
+        $this->photo = $photo;
+    }
+
+    /**
+     * Absent sans photo. Il change avec elle : une photo déjà lue sous cet identifiant est toujours à jour.
+     */
+    #[Groups(['item:read'])]
+    public function getPhotoId(): ?Uuid
+    {
+        return $this->photo?->getId();
     }
 
     /**

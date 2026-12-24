@@ -1,39 +1,10 @@
 import type { Page } from '@playwright/test'
-import type { NewItem, NewMovement } from '../shared/types/item'
 import { expect, test } from '@playwright/test'
-import { uuidv7 } from '../app/lib/uuid'
-import { readItems, signUpWithFreezers } from './helpers'
+import { openWith, readItems } from './helpers'
 
 const takeOut = (page: Page, name: string) => page.getByRole('button', { name: `Sortir 1 ${name}` })
 const undo = (page: Page) => page.getByRole('button', { name: 'Annuler' })
 const drawer = (page: Page, name = 'Tiroir 1 (haut)') => page.getByRole('region', { name })
-
-/** Un foyer et ses articles, rangés dans l'emplacement `place` (compté depuis 0) du congélateur. */
-async function openWith(page: Page, stock: { name: string, quantity: number }[], place = 0) {
-  await signUpWithFreezers(page, ['Cuisine'])
-  const [household] = await (await page.request.get('/api/households')).json()
-  const [freezer] = await (await page.request.get(`/api/households/${household.id}/freezers`)).json()
-
-  // Le serveur refuse une modification qui ne vient pas d'une page de Givre.
-  const headers = { origin: new URL(page.url()).origin }
-
-  for (const [index, { name, quantity }] of stock.entries()) {
-    const item: NewItem = {
-      id: uuidv7(),
-      compartmentId: freezer.compartments[place].id,
-      name,
-      category: 'other',
-      frozenOn: '2026-12-01',
-      bestBefore: `2030-01-0${index + 1}`,
-      bestBeforeManual: true,
-      weight: null,
-    }
-    const entry: NewMovement = { id: uuidv7(), itemId: item.id, type: 'entry', quantity, occurredAt: new Date().toISOString(), device: uuidv7() }
-    expect((await page.request.post('/api/items', { headers, data: item })).ok()).toBe(true)
-    expect((await page.request.post('/api/movements', { headers, data: entry })).ok()).toBe(true)
-  }
-  await page.reload()
-}
 
 test('deux appuis rapides sortent deux unités, et « Annuler » les remet', async ({ page }) => {
   await openWith(page, [{ name: 'Steaks hachés', quantity: 4 }])

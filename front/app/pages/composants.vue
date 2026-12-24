@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { newDraft } from '~/lib/draft'
+
 /** Démonstration des composants de components/ux. Les données sont inventées. */
 const congelateurs = [
   { valeur: 'cuisine', libelle: 'Cuisine' },
@@ -24,6 +26,17 @@ const rayon = ref('Légumes')
 const propositions = [
   { nom: 'Haricots verts', detail: 'Légumes, Garage, Tiroir 1 (haut). Il en reste 2.' },
   { nom: 'Haricots rouges', detail: 'Légumes, Garage, Tiroir 1 (haut)' },
+]
+const photo = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 240"><path fill="#9AD4FF" d="M0 0h400v240H0z"/><path fill="#0B47C9" d="M80 90h240v90a30 30 0 0 1-30 30H110a30 30 0 0 1-30-30z"/></svg>')}`
+const article = ref(newDraft({ name: 'Lasagnes', category: 'homemade', compartmentId: 'haut', quantity: 0 }))
+const jours = [
+  {
+    titre: 'Aujourd’hui',
+    lignes: [
+      { id: 'a', quantite: '−2', entree: false, nom: 'Steaks hachés', detail: 'Arnaud, Cuisine', heure: '12:10' },
+      { id: 'b', quantite: '+1', entree: true, nom: 'Haricots verts', detail: 'Camille, Garage', heure: '09:42' },
+    ],
+  },
 ]
 const message = ref<{ texte: string } | null>(null)
 
@@ -231,6 +244,29 @@ function deplacer(index: number, vers: number) {
       :propositions="propositions"
       @choisir="nom => recherche = nom"
     />
+
+    <UxTexte niveau="section">
+      Fiche et historique
+    </UxTexte>
+    <UxFiche
+      :quantite="2"
+      :echeance="{ etat: 'bientot', texte: 'Encore 10 j' }"
+      :details="[{ nom: 'Congelé le', valeur: '3 octobre 2026' }, { nom: 'Ajouté par', valeur: 'Arnaud' }]"
+    />
+    <UxPhoto description="Lasagnes" />
+    <UxPhoto
+      :source="photo"
+      description="Une photo"
+    />
+    <UxActionsFiche />
+    <UxHistorique :jours="jours" />
+    <UxFormulaire>
+      <UxChampsArticle
+        v-model="article"
+        :congelateurs="[{ id: 'garage', name: 'Garage', compartments: [{ id: 'haut', name: 'Tiroir 1 (haut)' }] }]"
+        :erreurs="{ weight: 'Écrivez un nombre de grammes, comme 500.' }"
+      />
+    </UxFormulaire>
 
     <UxTexte niveau="section">
       Congélateurs

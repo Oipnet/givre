@@ -1,5 +1,5 @@
 import type { Category } from '../../shared/types/category'
-import type { NewItem } from '../../shared/types/item'
+import type { Item, NewItem } from '../../shared/types/item'
 import { bestBefore, today } from './bestBefore'
 import type { Suggestion } from './suggestions'
 import { uuidv7 } from './uuid'
@@ -37,14 +37,32 @@ export function newDraft({ name, category, compartmentId = '' }: Suggestion, qua
   }
 }
 
+/** Un article déjà rangé, à modifier. */
+export function draftOf(item: Item): Draft {
+  return {
+    itemId: item.id,
+    entryId: uuidv7(),
+    name: item.name,
+    category: item.category,
+    compartmentId: item.compartmentId,
+    quantity: item.quantity,
+    weight: item.weight?.toString() ?? '',
+    frozenOn: item.frozenOn,
+    manualBestBefore: item.bestBeforeManual ? item.bestBefore : '',
+  }
+}
+
 /** Date limite à montrer, vide tant que la date de congélation manque. */
 export function draftBestBefore({ category, frozenOn, manualBestBefore }: Draft): string {
   return manualBestBefore || (frozenOn && bestBefore({ category, frozenOn }))
 }
 
-/** Une erreur par champ, à corriger avant l'envoi. */
-export function draftErrors(draft: Draft, now = today()): Partial<Record<keyof Draft, string>> {
-  const errors: Partial<Record<keyof Draft, string>> = {}
+/** Une erreur par champ. */
+export type DraftErrors = Partial<Record<keyof Draft, string>>
+
+/** Les erreurs à corriger avant l'envoi. */
+export function draftErrors(draft: Draft, now = today()): DraftErrors {
+  const errors: DraftErrors = {}
   const weight = Number(draft.weight)
 
   if (!draft.name.trim()) errors.name = 'Donnez un nom au produit.'
@@ -69,4 +87,9 @@ export function toNewItem(draft: Draft): NewItem {
     bestBeforeManual: draft.manualBestBefore !== '',
     weight: draft.weight.trim() ? Number(draft.weight) : null,
   }
+}
+
+/** Ce qui a changé dans l'article, sans sa quantité. Le reste n'est pas envoyé : un autre membre a pu le modifier entre-temps. */
+export function draftChanges(draft: Draft, item: Item): Partial<NewItem> {
+  return Object.fromEntries(Object.entries(toNewItem(draft)).filter(([key, value]) => item[key as keyof NewItem] !== value))
 }

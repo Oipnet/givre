@@ -42,6 +42,7 @@ test('l’accueil montre ce que contient chaque tiroir', async ({ page }) => {
     addedBy: 'Camille',
     quantity,
     balance: quantity,
+    photoId: null,
   })
   await page.clock.setFixedTime('2026-12-24T18:00:00+01:00')
   await page.route('**/api/households/*/items', route => route.fulfill({

@@ -20,10 +20,12 @@ export interface Item {
   quantity: number
   /** Somme exacte des mouvements, négative si les sorties dépassent les entrées. */
   balance: number
+  /** Absent sans photo. Il change quand la photo est remplacée. */
+  photoId: string | null
 }
 
 /** Article à créer, avec un identifiant choisi par l'appareil. Son stock vient ensuite d'un mouvement. */
-export type NewItem = Omit<Item, 'addedBy' | 'quantity' | 'balance'>
+export type NewItem = Omit<Item, 'addedBy' | 'quantity' | 'balance' | 'photoId'>
 
 export interface NewMovement {
   id: string
@@ -34,4 +36,10 @@ export interface NewMovement {
   /** Date ISO 8601. */
   occurredAt: string
   device: string
+}
+
+/** Une ligne de l'historique. */
+export interface Movement extends Omit<NewMovement, 'device'> {
+  /** Prénom, absent si le compte n'existe plus. */
+  author: string | null
 }

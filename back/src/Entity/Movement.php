@@ -4,15 +4,19 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use ApiPlatform\Doctrine\Orm\Filter\IriFilter;
+use ApiPlatform\Doctrine\Orm\State\Options;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Link;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
 use App\ApiResource\NewMovement;
 use App\Repository\MovementRepository;
 use App\State\CreateMovementProcessor;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use Doctrine\ORM\QueryBuilder;
 use Symfony\Bridge\Doctrine\Types\UuidType;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Uid\Uuid;
@@ -29,6 +33,17 @@ use Symfony\Component\Uid\Uuid;
             uriVariables: ['itemId' => new Link(toProperty: 'item', fromClass: Item::class)],
             paginationEnabled: false,
             order: ['occurredAt' => 'DESC', 'id' => 'DESC'],
+        ),
+        new GetCollection(
+            uriTemplate: '/households/{householdId}/movements',
+            uriVariables: ['householdId' => new Link(fromClass: Household::class)],
+            stateOptions: new Options(handleLinks: [self::class, 'inHousehold']),
+            paginationItemsPerPage: 50,
+            paginationMaximumItemsPerPage: 500,
+            paginationClientItemsPerPage: true,
+            order: ['occurredAt' => 'DESC', 'id' => 'DESC'],
+            // Un ou plusieurs articles : ?item[]=/api/items/…
+            parameters: ['item' => new QueryParameter(filter: new IriFilter())],
         ),
         new Post(
             // Avec cette clé, API Platform accepte un identifiant choisi par le client.
@@ -80,6 +95,15 @@ class Movement implements HouseholdOwned
     public static function getHouseholdPath(): array
     {
         return ['item', ...Item::getHouseholdPath()];
+    }
+
+    /**
+     * @param array<string, mixed> $uriVariables
+     */
+    public static function inHousehold(QueryBuilder $queryBuilder, array $uriVariables): void
+    {
+        $queryBuilder->join($queryBuilder->getRootAliases()[0].'.item', 'listed_item');
+        Item::joinHousehold($queryBuilder, 'listed_item', $uriVariables['householdId']);
     }
 
     public function getId(): Uuid

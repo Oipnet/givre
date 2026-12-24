@@ -11,6 +11,7 @@ export const ICONES = {
   moins: 'M5 12h14',
   monter: 'M5 15l7-7 7 7',
   partager: 'M12 15V4M8 7l4-4 4 4M6 11H5v9h14v-9h-1',
+  photo: 'M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 0 0 7a3.5 3.5 0 0 0 0-7',
   plus: 'M12 5v14M5 12h14',
   retour: 'M15 5l-7 7 7 7',
   scanner: 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8v8M11 8v8M13.5 8v8M16 8v8',

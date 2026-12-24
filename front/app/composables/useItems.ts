@@ -1,5 +1,5 @@
 import type { Draft } from '~/lib/draft'
-import { toNewItem } from '~/lib/draft'
+import { draftChanges, toNewItem } from '~/lib/draft'
 import { applyMovement } from '~/lib/stock'
 import { uuidv7 } from '~/lib/uuid'
 
@@ -74,5 +74,16 @@ export function useItems() {
     else if (missing) await move(id, 'correction', missing)
   }
 
-  return { items, load, add, move }
+  /**
+   * Enregistre ce qui a changé depuis `item`. Une nouvelle quantité devient une correction : la quantité comptée
+   * moins le stock du serveur, qu'un autre membre a pu changer entre-temps.
+   */
+  async function update(draft: Draft, item: Item) {
+    while (sending.size) await Promise.allSettled(sending)
+    const saved = await $fetch<Item>(`/api/items/${item.id}`, { method: 'PATCH', body: draftChanges(draft, item) })
+    const missing = draft.quantity - saved.balance
+    if (draft.quantity !== item.quantity && missing) await move(item.id, 'correction', missing, draft.entryId)
+  }
+
+  return { items, load, add, move, update }
 }

@@ -20,6 +20,7 @@ use App\Entity\Member;
 use App\Entity\MemberRole;
 use App\Entity\Movement;
 use App\Entity\MovementType;
+use App\Entity\Photo;
 use App\Entity\User;
 use App\Security\OpaqueToken;
 use App\Tests\ApiTestCase;
@@ -81,7 +82,9 @@ final class HouseholdIsolationTest extends ApiTestCase
         self::save($household);
         $invitation = self::save(new Invitation($household, $owner, OpaqueToken::hash($household->getId()->toRfc4122()), new \DateTimeImmutable('+1 day')));
         $today = new \DateTimeImmutable('today');
-        $item = self::save(new Item(Uuid::v7(), $compartment, 'Steaks hachés', Category::Meat, $today, $today, false, null, $owner));
+        $item = new Item(Uuid::v7(), $compartment, 'Steaks hachés', Category::Meat, $today, $today, false, null, $owner);
+        $item->setPhoto(new Photo('photo'));
+        self::save($item);
         $movement = self::save(new Movement(Uuid::v7(), $item, MovementType::Entry, 3, $today, Uuid::v4(), $owner));
 
         return [

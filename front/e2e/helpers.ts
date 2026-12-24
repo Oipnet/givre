@@ -1,6 +1,7 @@
 import type { APIRequestContext, Page } from '@playwright/test'
-import type { Item } from '../shared/types/item'
+import type { Item, NewItem, NewMovement } from '../shared/types/item'
 import { expect } from '@playwright/test'
+import { uuidv7 } from '../app/lib/uuid'
 
 const MAILPIT_URL = process.env.MAILPIT_URL ?? 'http://localhost:8025'
 export const PASSWORD = 'un mot de passe solide'
@@ -55,4 +56,31 @@ export async function signUpWithFreezers(page: Page, freezers: string[]) {
 export async function readItems(page: Page): Promise<Item[]> {
   const [household] = await (await page.request.get('/api/households')).json()
   return (await page.request.get(`/api/households/${household.id}/items`)).json()
+}
+
+/** Un foyer et ses articles, rangés dans l'emplacement `place` (compté depuis 0) du congélateur. */
+export async function openWith(page: Page, stock: { name: string, quantity: number }[], place = 0) {
+  await signUpWithFreezers(page, ['Cuisine'])
+  const [household] = await (await page.request.get('/api/households')).json()
+  const [freezer] = await (await page.request.get(`/api/households/${household.id}/freezers`)).json()
+
+  // Le serveur refuse une modification qui ne vient pas d'une page de Givre.
+  const headers = { origin: new URL(page.url()).origin }
+
+  for (const [index, { name, quantity }] of stock.entries()) {
+    const item: NewItem = {
+      id: uuidv7(),
+      compartmentId: freezer.compartments[place].id,
+      name,
+      category: 'other',
+      frozenOn: '2026-12-01',
+      bestBefore: `2030-01-0${index + 1}`,
+      bestBeforeManual: true,
+      weight: null,
+    }
+    const entry: NewMovement = { id: uuidv7(), itemId: item.id, type: 'entry', quantity, occurredAt: new Date().toISOString(), device: uuidv7() }
+    expect((await page.request.post('/api/items', { headers, data: item })).ok()).toBe(true)
+    expect((await page.request.post('/api/movements', { headers, data: entry })).ok()).toBe(true)
+  }
+  await page.reload()
 }
