@@ -11,6 +11,7 @@ const { account } = useAccount()
 const { household } = useHousehold()
 const { members, invitations, isOwner, load, invite, cancelInvitation, removeMember } = useMembers(() => household.value?.id)
 const { freezers, load: loadFreezers } = useFreezers()
+const { installed } = useInstallation()
 const created = ref<CreatedInvitation>()
 
 const loading = useSubmission(() => Promise.all([load(), loadFreezers()]))
@@ -117,6 +118,18 @@ onMounted(loading.submit)
           :desactive="pending"
           @agir="actOn(invitation.id, cancelling)"
         />
+      </UxCarte>
+      <UxCarte
+        v-if="!installed"
+        titre="Application"
+        sous-titre="Depuis l’écran d’accueil, Givre s’ouvre en un geste, même sans réseau."
+      >
+        <UxBouton
+          icone="ecranAccueil"
+          vers="/installer"
+        >
+          Installer Givre
+        </UxBouton>
       </UxCarte>
     </UxColonnes>
   </UxEcran>

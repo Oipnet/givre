@@ -36,6 +36,13 @@ const tab = computed({
 
 const { message, undo } = useUndo()
 const { takeOut } = useExit()
+const { ready: updateReady, apply: applyUpdate, dismiss: dismissUpdate } = useAppUpdate()
+
+/** Les sorties en cours d'envoi partent avant le rechargement. */
+async function update() {
+  await loadItems().catch(() => {})
+  await applyUpdate()
+}
 
 // Tant que les articles ne sont pas chargés, aucun tiroir ne s'affiche : il paraîtrait vide.
 const rooms = computed(() => {
@@ -335,6 +342,14 @@ watch(searching, (open) => {
       <UxAnnulation
         v-model="message"
         @annuler="undo"
+      />
+      <!-- Seulement ici : cet écran n'a pas de saisie que le rechargement ferait perdre. -->
+      <UxAvis
+        v-if="updateReady && !message && !searching"
+        texte="Une nouvelle version de Givre est prête."
+        action="Mettre à jour"
+        @agir="update"
+        @fermer="dismissUpdate"
       />
     </template>
     <template

@@ -2,7 +2,7 @@ import tailwindcss from '@tailwindcss/vite'
 
 export default defineNuxtConfig({
 
-  modules: ['@nuxt/eslint'],
+  modules: ['@nuxt/eslint', '@vite-pwa/nuxt'],
 
   // Application monopage : le rendu se fait dans le navigateur.
   // Le serveur Nuxt sert la page et les routes de server/.
@@ -19,6 +19,14 @@ export default defineNuxtConfig({
         // Sur Android, le clavier réduit l'écran : la barre du bas reste au-dessus.
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content' },
         { name: 'description', content: 'Ce qu’il y a dans nos congélateurs.' },
+        // La barre d'état du téléphone prolonge l'en-tête : --color-entete, clair puis sombre.
+        { name: 'theme-color', content: '#0B47C9', media: '(prefers-color-scheme: light)' },
+        { name: 'theme-color', content: '#0A2C73', media: '(prefers-color-scheme: dark)' },
+      ],
+      link: [
+        { rel: 'manifest', href: '/manifest.webmanifest' },
+        { rel: 'icon', type: 'image/svg+xml', href: '/icones/givre.svg' },
+        { rel: 'apple-touch-icon', href: '/icones/givre-180.png' },
       ],
     },
   },
@@ -32,6 +40,13 @@ export default defineNuxtConfig({
   },
   compatibilityDate: '2026-12-01',
 
+  // La page devient un fichier, que le service worker garde pour ouvrir l'appli sans réseau.
+  nitro: {
+    prerender: { routes: ['/'] },
+    // Sans cela, un navigateur peut garder ce fichier après une mise à jour et chercher des scripts disparus.
+    routeRules: { '/': { headers: { 'cache-control': 'no-cache' } } },
+  },
+
   vite: {
     plugins: [tailwindcss()],
   },
@@ -40,5 +55,34 @@ export default defineNuxtConfig({
 
   eslint: {
     config: { stylistic: true },
+  },
+
+  pwa: {
+    // useAppUpdate() enregistre le service worker, et n'applique une nouvelle version que sur demande.
+    registerType: 'prompt',
+    client: { registerPlugin: false },
+    manifest: {
+      id: '/',
+      start_url: '/',
+      name: 'Givre',
+      short_name: 'Givre',
+      description: 'Ce qu’il y a dans nos congélateurs.',
+      lang: 'fr',
+      display: 'standalone',
+      theme_color: '#0B47C9',
+      background_color: '#0B47C9',
+      icons: [
+        { src: '/icones/givre-192.png', sizes: '192x192', type: 'image/png' },
+        { src: '/icones/givre-512.png', sizes: '512x512', type: 'image/png' },
+        { src: '/icones/givre-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      ],
+    },
+    // Le service worker garde l'appli elle-même, jamais les données : /api/ ne passe pas par lui.
+    generateSW: {
+      globPatterns: ['**/*.{js,css,html,woff2,svg,png}'],
+      navigateFallback: '/',
+      navigateFallbackDenylist: [/^\/api\//],
+      cleanupOutdatedCaches: true,
+    },
   },
 })

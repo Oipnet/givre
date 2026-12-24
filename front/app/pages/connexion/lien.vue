@@ -9,7 +9,19 @@ const { pending, errors, submit } = useSubmission(async () => {
   await navigateTo(afterLogin(invitation), { replace: true })
 })
 
-onMounted(submit)
+/**
+ * Sur iPhone, l'email s'ouvre dans le navigateur, dont la connexion n'est pas celle de l'appli installée.
+ * Le lien ne sert qu'une fois : la personne choisit où l'utiliser.
+ */
+const choosing = ref(isIphoneBrowser())
+const link = window.location.href
+
+function continueHere() {
+  choosing.value = false
+  return submit()
+}
+
+onMounted(() => choosing.value || submit())
 </script>
 
 <template>
@@ -18,7 +30,21 @@ onMounted(submit)
       <UxEntete titre="Connexion" />
     </template>
 
-    <UxTexte v-if="pending">
+    <template v-if="choosing">
+      <UxBouton @click="continueHere">
+        Continuer dans ce navigateur
+      </UxBouton>
+      <UxCarte
+        titre="Givre est sur l’écran d’accueil ?"
+        sous-titre="Copiez ce lien, ouvrez Givre depuis son icône, puis collez-le."
+      >
+        <UxPartage
+          libelle="Lien de connexion"
+          :lien="link"
+        />
+      </UxCarte>
+    </template>
+    <UxTexte v-else-if="pending">
       Connexion en cours…
     </UxTexte>
     <template v-else>

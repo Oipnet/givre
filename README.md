@@ -22,6 +22,17 @@ Si un de ces ports est déjà pris, copier `.env.example` en `.env` et y changer
 
 Les commandes de contrôle et les conventions sont dans [CLAUDE.md](CLAUDE.md).
 
+## Essayer l'appli installée
+
+L'ouverture sans réseau n'existe que dans l'appli construite. L'application étant déjà démarrée, ces deux commandes en lancent une copie construite sur <http://localhost:8092>, avec les mêmes données :
+
+```sh
+docker build --target prod -t givre-front front
+docker run --rm -p 127.0.0.1:8092:3000 --network givre_default -e NUXT_SYMFONY_URL=http://app:8080 givre-front
+```
+
+Utiliser Chrome ou Edge : Safari refuse la connexion sans HTTPS. Les liens des emails mènent au port habituel ; se connecter avec un mot de passe, ou remplacer le port dans le lien. Sur un téléphone, il faut une adresse en HTTPS.
+
 ## Mettre en production
 
 Sur un serveur avec Docker, dont le nom de domaine pointe vers lui et dont les ports 80 et 443 sont libres :

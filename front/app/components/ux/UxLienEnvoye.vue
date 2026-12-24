@@ -1,8 +1,19 @@
 <script setup lang="ts">
 /** Dit d'aller lire l'email. Le texte est le même que l'adresse ait un compte ou non. */
-defineProps<{ email: string }>()
+defineProps<{
+  email: string
+  /** Affichée sous le lien collé. */
+  erreur?: string
+}>()
 
-const emit = defineEmits<{ recommencer: [] }>()
+const emit = defineEmits<{
+  recommencer: []
+  /** Le texte collé, dans Givre installée sur un iPhone : l'email y ouvre Safari, pas l'appli. */
+  coller: [texte: string]
+}>()
+
+const installee = isIphoneApp()
+const colle = ref('')
 </script>
 
 <template>
@@ -17,6 +28,21 @@ const emit = defineEmits<{ recommencer: [] }>()
         </p>
       </UxCarte>
     </div>
+    <UxFormulaire
+      v-if="installee"
+      @valider="emit('coller', colle)"
+    >
+      <UxChamp
+        v-model="colle"
+        libelle="Lien reçu"
+        aide="Touchez le lien de l’email, copiez-le depuis la page qui s’ouvre, puis revenez le coller ici."
+        autocomplete="off"
+        :erreur="erreur"
+      />
+      <UxBouton type="submit">
+        Se connecter
+      </UxBouton>
+    </UxFormulaire>
     <UxBouton
       variante="discret"
       @click="emit('recommencer')"
