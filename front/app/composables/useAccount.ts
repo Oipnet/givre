@@ -18,7 +18,7 @@ export function useAccount() {
     await $fetch('/api/auth/logout', { method: 'POST' })
     account.value = null
     // Rien d'un compte ne doit rester pour le suivant.
-    clearNuxtState(['household', 'freezers'])
+    clearNuxtState(['household', 'freezers', 'items'])
     await navigateTo('/connexion')
   }
 
