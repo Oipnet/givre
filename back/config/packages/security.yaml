@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=../schema.json
+security:
+    password_hashers:
+        Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface: 'auto'
+
+    # Provisoire : la story #3 (comptes) branche ici le fournisseur d'utilisateurs et le JWT.
+    providers:
+        users_in_memory: { memory: null }
+
+    firewalls:
+        dev:
+            pattern: ^/(_profiler(/|$)|(_wdt|assets|build)/)
+            security: false
+        main:
+            stateless: true
+            provider: users_in_memory
+
+    # Seule la première règle qui correspond s'applique.
+    # Tout est fermé par défaut : une route publique doit être déclarée ici.
+    access_control:
+        - { path: ^/api/health$, roles: PUBLIC_ACCESS }
+        - { path: ^/api/docs, roles: PUBLIC_ACCESS }
+        - { path: ^/, roles: ROLE_USER }

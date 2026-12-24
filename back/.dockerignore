@@ -1,0 +1,10 @@
+.env.local
+.env.*.local
+.env.local.php
+.php-cs-fixer.cache
+.phpunit.cache/
+Dockerfile
+public/bundles/
+tests/
+var/
+vendor/

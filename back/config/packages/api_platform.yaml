@@ -1,0 +1,16 @@
+api_platform:
+    title: 'API de Givre'
+    description: 'Appelée uniquement par le serveur Nuxt (front/server), jamais par le navigateur.'
+    version: 1.0.0
+    formats:
+        json: ['application/json']
+    error_formats:
+        jsonproblem: ['application/problem+json']
+        json: ['application/problem+json', 'application/json']
+    docs_formats:
+        jsonopenapi: ['application/vnd.openapi+json']
+        html: ['text/html']
+    defaults:
+        stateless: true
+        cache_headers:
+            vary: ['Content-Type', 'Authorization', 'Origin']

@@ -1,0 +1,31 @@
+# Développement : chargé tout seul par « docker compose up ».
+services:
+  app:
+    build:
+      target: dev
+    environment:
+      SERVER_NAME: ':80'
+    ports:
+      - '8080:80'
+      # API et sa documentation, sur cette machine seulement.
+      - '127.0.0.1:8081:8080'
+    volumes:
+      - ./back:/app
+
+  front:
+    build:
+      target: dev
+    volumes:
+      - ./front:/app
+      - front_node_modules:/app/node_modules
+
+  database:
+    environment:
+      POSTGRES_DB: app
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+    ports:
+      - '127.0.0.1:5432:5432'
+
+volumes:
+  front_node_modules:

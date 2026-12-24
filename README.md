@@ -3,3 +3,33 @@
 Savoir à tout moment ce qu'il y a dans ses congélateurs : une application web installable, pensée pour ajouter ou sortir un produit en moins de 5 secondes.
 
 Le travail à faire est décrit dans les [issues](https://github.com/Oipnet/givre/issues), un jalon par étape.
+
+## Démarrer
+
+Il faut seulement Docker.
+
+```sh
+docker compose up --build
+```
+
+Le premier démarrage installe les dépendances et prend quelques minutes.
+
+- Application : <http://localhost:8080>
+- Documentation de l'API : <http://localhost:8081/api/docs>
+
+Les commandes de contrôle et les conventions sont dans [CLAUDE.md](CLAUDE.md).
+
+## Mettre en production
+
+Sur un serveur avec Docker, dont le nom de domaine pointe vers lui et dont les ports 80 et 443 sont libres :
+
+```sh
+cp .env.prod.example .env.prod   # puis remplir les trois valeurs
+docker compose --env-file .env.prod -f compose.yaml -f compose.prod.yaml up -d --build --wait
+```
+
+Caddy obtient et renouvelle le certificat HTTPS. Les migrations passent au démarrage de `app`.
+
+Si un autre serveur web occupe déjà les ports 80 et 443, il faut adapter `ports` dans `compose.prod.yaml` et mettre `SERVER_NAME=:80`, pour laisser ce serveur gérer le HTTPS.
+
+Le mot de passe de PostgreSQL n'est lu qu'à la création de la base : le changer ensuite dans `.env.prod` ne suffit pas.
