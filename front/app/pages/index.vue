@@ -7,7 +7,8 @@ import { deadline, stockByCompartment } from '~/lib/stock'
 import { placeName, suggestProducts, writtenProduct } from '~/lib/suggestions'
 
 /**
- * Le congélateur choisi, comme si on ouvrait la porte : ses tiroirs et ce qu'ils contiennent.
+ * Les congélateurs, comme si on ouvrait la porte : leurs tiroirs et ce qu'ils contiennent.
+ * Sur téléphone, celui de l'onglet choisi ; sur grand écran, tous côte à côte.
  * La recherche (`/?q=…`) n'est pas une autre page :
  * le champ du bas reste en place, sinon le clavier de l'iPhone se fermerait à l'ouverture.
  */
@@ -34,11 +35,15 @@ const { message, undo } = useUndo()
 const { takeOut } = useExit()
 
 // Tant que les articles ne sont pas chargés, aucun tiroir ne s'affiche : il paraîtrait vide.
-const drawers = computed(() => {
+const rooms = computed(() => {
   if (!items.value) return []
   // Un article qui vient de tomber à zéro garde sa ligne : un deuxième appui rapide toucherait l'article suivant.
   const stock = stockByCompartment(items.value, message.value?.itemId)
-  return freezer.value?.compartments.map(({ id, name }) => ({ id, name, items: stock.get(id) })) ?? []
+  return (freezers.value ?? []).map(({ id, name, compartments }) => ({
+    id,
+    name,
+    drawers: compartments.map(({ id, name }) => ({ id, name, items: stock.get(id) })),
+  }))
 })
 
 const leaving = useSubmission(logout)
@@ -56,10 +61,19 @@ watch(searching, (open) => {
 const search = () => searching.value || navigateTo({ query: { q: '' } })
 const closeSearch = () => navigateTo('/', { replace: true })
 
+/** Sur grand écran, le stock reste affiché tant que rien n'est écrit. */
+function searchFromHeader() {
+  if (query.value.trim()) search()
+  else if (searching.value) closeSearch()
+}
+
 // Tant que les articles ne sont pas chargés, pas de réponse : « il n'y en a plus » serait faux.
 const result = computed(() => items.value && askStock(items.value, query.value, filter.value))
 const writing = computed(() => query.value.trim() !== '')
 const hasStock = computed(() => items.value?.some(({ quantity }) => quantity > 0) ?? false)
+const answer = computed(() => result.value && (writing.value || hasStock.value)
+  ? result.value.answer
+  : { titre: 'Ajouter', sousTitre: 'Écrivez un nom, ou reprenez un produit.' })
 const filters = computed(() => availableFilters(items.value ?? [], filter.value)
   .map(valeur => ({ valeur, libelle: filterNames[valeur] })))
 
@@ -92,32 +106,53 @@ watch(searching, (open) => {
 </script>
 
 <template>
-  <UxEcran>
+  <UxEcran
+    disposition="large"
+    pied-telephone
+  >
     <template #entete>
-      <UxEnteteRecherche
+      <UxSelonEcran
         v-if="searching"
-        v-bind="result && (writing || hasStock) ? result.answer : { titre: 'Ajouter', sousTitre: 'Écrivez un nom, ou reprenez un produit.' }"
-        @fermer="closeSearch"
-      />
-      <UxEntete
-        v-else
-        titre="Givre"
+        sur="telephone"
       >
-        <template #actions>
-          <UxBoutonIcone
-            icone="foyer"
-            libelle="Notre foyer"
-            variante="entete"
-            vers="/foyer"
-          />
-        </template>
-        <UxOnglets
-          v-if="freezers?.length"
-          v-model="tab"
-          libelle="Congélateurs"
-          :options="freezers.map(({ id, name }) => ({ valeur: id, libelle: name }))"
+        <UxEnteteRecherche
+          v-bind="answer"
+          @fermer="closeSearch"
         />
-      </UxEntete>
+      </UxSelonEcran>
+      <!-- Toujours là sur grand écran : le champ garde le curseur quand la recherche s'ouvre. -->
+      <UxSelonEcran :sur="searching ? 'ordinateur' : 'partout'">
+        <UxEntete titre="Givre">
+          <template #actions>
+            <UxBoutonIcone
+              icone="foyer"
+              libelle="Notre foyer"
+              variante="entete"
+              vers="/foyer"
+              etendu
+            />
+          </template>
+          <template
+            v-if="freezers?.length"
+            #recherche
+          >
+            <UxBarreAction
+              v-model="query"
+              entete
+              @ecrire="searchFromHeader"
+              @valider="query.trim() && choose(query)"
+            />
+          </template>
+          <UxSelonEcran sur="telephone">
+            <UxOnglets
+              v-if="freezers?.length"
+              v-model="tab"
+              libelle="Congélateurs"
+              :options="freezers.map(({ id, name }) => ({ valeur: id, libelle: name }))"
+            />
+          </UxSelonEcran>
+        </UxEntete>
+      </UxSelonEcran>
     </template>
 
     <UxErreur
@@ -126,6 +161,15 @@ watch(searching, (open) => {
     />
     <UxErreur :texte="loading.errors.value.message" />
     <template v-if="searching">
+      <!-- Sur téléphone, la réponse est dans l'en-tête. -->
+      <UxSelonEcran sur="ordinateur">
+        <UxTexte niveau="section">
+          {{ answer.titre }}
+        </UxTexte>
+        <UxTexte niveau="discret">
+          {{ answer.sousTitre }}
+        </UxTexte>
+      </UxSelonEcran>
       <UxFiltres
         v-if="hasStock"
         v-model="filter"
@@ -170,26 +214,35 @@ watch(searching, (open) => {
       />
     </template>
     <template v-else>
-      <UxTiroir
-        v-for="drawer in drawers"
-        :key="drawer.id"
-        :nom="drawer.name"
-        vide="C’est vide."
-      >
-        <template
-          v-if="drawer.items"
-          #default
+      <UxColonnes v-if="rooms.length">
+        <UxCongelateur
+          v-for="room in rooms"
+          :key="room.id"
+          :nom="room.name"
+          :choisi="room.id === tab"
         >
-          <UxLigneArticle
-            v-for="item in drawer.items"
-            :key="item.id"
-            :nom="item.name"
-            :quantite="item.quantity"
-            :echeance="deadline(item.bestBefore)"
-            @sortir="takeOut(item)"
-          />
-        </template>
-      </UxTiroir>
+          <UxTiroir
+            v-for="drawer in room.drawers"
+            :key="drawer.id"
+            :nom="drawer.name"
+            vide="C’est vide."
+          >
+            <template
+              v-if="drawer.items"
+              #default
+            >
+              <UxLigneArticle
+                v-for="item in drawer.items"
+                :key="item.id"
+                :nom="item.name"
+                :quantite="item.quantity"
+                :echeance="deadline(item.bestBefore)"
+                @sortir="takeOut(item)"
+              />
+            </template>
+          </UxTiroir>
+        </UxCongelateur>
+      </UxColonnes>
       <template v-if="freezers?.length === 0">
         <UxTexte>Votre foyer n’a pas de congélateur.</UxTexte>
         <UxBouton vers="/congelateurs">
