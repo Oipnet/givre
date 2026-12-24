@@ -1,20 +1,22 @@
 <script setup lang="ts">
 import { categoryNames } from '~/lib/categories'
 import type { Suggestion } from '~/lib/suggestions'
+import { deadline, stockByCompartment } from '~/lib/stock'
 import { placeName, suggestProducts, writtenProduct } from '~/lib/suggestions'
 
 /**
- * Les tiroirs du congélateur choisi, et la recherche (`/?q=…`). La recherche n'est pas une autre page :
+ * Le congélateur choisi, comme si on ouvrait la porte : ses tiroirs et ce qu'ils contiennent.
+ * La recherche (`/?q=…`) n'est pas une autre page :
  * le champ du bas reste en place, sinon le clavier de l'iPhone se fermerait à l'ouverture.
  */
 definePageMeta({ middleware: 'household' })
 
 const { logout } = useAccount()
 const { household } = useHousehold()
-const { freezers, load } = useFreezers()
+const { freezers, load: loadFreezers } = useFreezers()
 const { items, load: loadItems } = useItems()
 
-const loading = useSubmission(() => Promise.all([load(), loadItems()]))
+const loading = useSubmission(() => Promise.all([loadFreezers(), loadItems()]))
 onMounted(() => household.value && loading.submit())
 
 const chosen = useState('chosen-freezer', () => '')
@@ -24,6 +26,13 @@ const tab = computed({
   set: (id) => {
     chosen.value = id
   },
+})
+
+// Tant que les articles ne sont pas chargés, aucun tiroir ne s'affiche : il paraîtrait vide.
+const drawers = computed(() => {
+  if (!items.value) return []
+  const stock = stockByCompartment(items.value)
+  return freezer.value?.compartments.map(({ id, name }) => ({ id, name, items: stock.get(id) })) ?? []
 })
 
 const leaving = useSubmission(logout)
@@ -108,11 +117,24 @@ watch(searching, (open) => {
     />
     <template v-else>
       <UxTiroir
-        v-for="compartment in freezer?.compartments"
-        :key="compartment.id"
-        :nom="compartment.name"
-        vide="Rien pour le moment."
-      />
+        v-for="drawer in drawers"
+        :key="drawer.id"
+        :nom="drawer.name"
+        vide="C’est vide."
+      >
+        <template
+          v-if="drawer.items"
+          #default
+        >
+          <UxLigneArticle
+            v-for="item in drawer.items"
+            :key="item.id"
+            :nom="item.name"
+            :quantite="item.quantity"
+            :echeance="deadline(item.bestBefore)"
+          />
+        </template>
+      </UxTiroir>
       <template v-if="freezers?.length === 0">
         <UxTexte>Votre foyer n’a pas de congélateur.</UxTexte>
         <UxBouton vers="/congelateurs">

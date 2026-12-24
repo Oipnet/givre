@@ -74,12 +74,14 @@ function deplacer(index: number, vers: number) {
         nom="Steaks hachés"
         :quantite="steaks"
         :echeance="{ etat: 'bientot', texte: 'Encore 9 j' }"
+        @ouvrir="() => {}"
         @sortir="sortirSteak"
       />
       <UxLigneArticle
         nom="Soupe de potiron"
         :quantite="3"
         :echeance="{ etat: 'depasse', texte: 'Dépassé de 4 j' }"
+        @sortir="() => {}"
       />
       <UxLigneArticle
         nom="Petits pois 750 g"

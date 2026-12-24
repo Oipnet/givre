@@ -35,6 +35,7 @@ test('un nouveau produit, puis le même en deux gestes', async ({ page }) => {
   await expect(page.getByText('Rangé dans Tiroir 2 : 3 × Haricots verts')).toBeVisible()
   await expect(page).toHaveURL('/')
   await expect(page.getByRole('button', { name: 'Garage' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('region', { name: 'Tiroir 2' })).toContainText('Haricots verts')
   expect(await readItems(page)).toMatchObject([{ name: 'Haricots verts', category: 'vegetables', quantity: 3, weight: 750, bestBeforeManual: false }])
 
   await field(page).click()
@@ -54,10 +55,11 @@ test('un nom libre se range aussi, et « Annuler » le retire', async ({ page })
   await expect(chosen(page, 'Catégorie')).toHaveText('Desserts et glaces')
   await page.getByRole('button', { name: 'Ranger' }).click()
 
+  const drawer = page.getByRole('region', { name: 'Tiroir 1 (haut)' })
+  await expect(drawer).toContainText('Gâteau de mamie')
   await page.getByRole('button', { name: 'Annuler' }).click()
-  await expect(async () => {
-    expect(await readItems(page)).toMatchObject([{ name: 'Gâteau de mamie', quantity: 0, balance: 0 }])
-  }).toPass()
+  await expect(drawer).toContainText('C’est vide.')
+  expect(await readItems(page)).toMatchObject([{ name: 'Gâteau de mamie', quantity: 0, balance: 0 }])
 })
 
 test('la date limite se calcule, puis garde la valeur choisie', async ({ page }) => {

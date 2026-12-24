@@ -1,5 +1,23 @@
 import { expect, it } from 'vitest'
-import { fromItem } from '../../server/utils/items'
+import { fromItem, toItem } from '../../server/utils/items'
+
+it('remplace l’adresse de l’emplacement par son identifiant', () => {
+  const item = {
+    id: '01a2a8e1-5c15-7045-ac0b-a2d5a4c991d7',
+    name: 'Lasagnes',
+    category: 'homemade',
+    frozenOn: '2026-10-03',
+    bestBefore: '2027-01-03',
+    bestBeforeManual: false,
+    weight: null,
+    addedBy: 'Camille',
+    quantity: 0,
+    balance: -1,
+  } as const
+
+  expect(toItem({ ...item, compartment: '/api/compartments/01a2a8e1-5c15-7045-ac0b-a2d5a4c991d8' }))
+    .toEqual({ ...item, compartmentId: '01a2a8e1-5c15-7045-ac0b-a2d5a4c991d8' })
+})
 
 it('n’envoie que les champs présents', () => {
   expect(fromItem({ name: 'Pain', compartmentId: 'c1' })).toEqual({ name: 'Pain', compartment: '/api/compartments/c1' })
