@@ -38,3 +38,14 @@ export async function signUp(page: Page, firstName = 'Camille') {
   await expect(page).toHaveURL('/bienvenue')
   return email
 }
+
+/** Crée un compte et son foyer, avec les congélateurs donnés : la personne arrive sur l'accueil. */
+export async function signUpWithFreezers(page: Page, freezers: string[]) {
+  const email = await signUp(page)
+  await page.getByRole('button', { name: 'Continuer' }).click()
+  for (const name of freezers) await page.getByRole('button', { name, exact: true }).click()
+  await page.getByRole('button', { name: 'Continuer' }).click()
+  await page.getByRole('button', { name: 'Ouvrir Givre' }).click()
+  await expect(page).toHaveURL('/')
+  return email
+}

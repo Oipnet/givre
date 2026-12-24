@@ -16,7 +16,8 @@ export default defineNuxtConfig({
       // Le fond du thème couvre aussi les côtés de l'écran et le rebond du défilement.
       bodyAttrs: { class: 'bg-fond' },
       meta: [
-        { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
+        // Sur Android, le clavier réduit l'écran : la barre du bas reste au-dessus.
+        { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content' },
         { name: 'description', content: 'Ce qu’il y a dans nos congélateurs.' },
       ],
     },
