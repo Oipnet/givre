@@ -95,6 +95,8 @@ test('« / » place le curseur dans le champ, qui le garde pendant la recherche'
   await expect(field).toHaveValue('saumon')
   await expect(field).toBeFocused()
   await expect(products).toContainText('Pavés de saumon')
+  await expect(page.getByRole('heading', { name: 'Oui, il en reste 4' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'En stock' })).toContainText('Garage, Tiroir')
 
   await field.clear()
   await expect(products).toBeHidden()

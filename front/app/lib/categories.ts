@@ -1,5 +1,5 @@
 import type { Category } from '../../shared/types/category'
-import { normalize } from './text'
+import { singular } from './text'
 
 export const categoryNames: Record<Category, string> = {
   meat: 'Viande',
@@ -26,8 +26,6 @@ const KEYWORDS: Record<Exclude<Category, 'other'>, string> = {
   desserts: 'glace, batonnet glace, sorbet, dessert, gateau, tarte, buche, fondant, moelleux, cookie, brownie, muffin, crepe, gaufre, eclair, macaron, profiterole, esquimau, cheesecake, chocolat, pate a cookie',
   herbs: 'herbe, basilic, persil, coriandre, ciboulette, menthe, aneth, estragon, thym, romarin, laurier, gingembre',
 }
-
-const singular = (text: string) => normalize(text).split(' ').map(word => word.length > 3 ? word.replace(/[sx]$/, '') : word).join(' ')
 
 const keywords = Object.entries(KEYWORDS).flatMap(([category, words]) =>
   words.split(',').map(word => ({ category: category as Category, word: ` ${singular(word)} ` })))

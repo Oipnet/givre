@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { categoryNames } from '~/lib/categories'
+import type { Filter } from '~/lib/search'
 import type { Suggestion } from '~/lib/suggestions'
+import { askStock, availableFilters, filterNames, isFilter } from '~/lib/search'
 import { deadline, stockByCompartment } from '~/lib/stock'
 import { placeName, suggestProducts, writtenProduct } from '~/lib/suggestions'
 
@@ -49,8 +51,11 @@ const leaving = useSubmission(logout)
 const route = useRoute()
 const searching = computed(() => route.query.q !== undefined)
 const query = ref(String(route.query.q ?? ''))
+const filter = ref<Filter>(isFilter(route.query.filtre) ? route.query.filtre : 'all')
 watch(searching, (open) => {
-  if (!open) query.value = ''
+  if (open) return
+  query.value = ''
+  filter.value = 'all'
 })
 
 const search = () => searching.value || navigateTo({ query: { q: '' } })
@@ -62,7 +67,19 @@ function searchFromHeader() {
   else if (searching.value) closeSearch()
 }
 
+// Tant que les articles ne sont pas chargés, pas de réponse : « il n'y en a plus » serait faux.
+const result = computed(() => items.value && askStock(items.value, query.value, filter.value))
+const writing = computed(() => query.value.trim() !== '')
+const hasStock = computed(() => items.value?.some(({ quantity }) => quantity > 0) ?? false)
+const answer = computed(() => result.value && (writing.value || hasStock.value)
+  ? result.value.answer
+  : { titre: 'Ajouter', sousTitre: 'Écrivez un nom, ou reprenez un produit.' })
+const filters = computed(() => availableFilters(items.value ?? [], filter.value)
+  .map(valeur => ({ valeur, libelle: filterNames[valeur] })))
+
 const suggestions = computed(() => {
+  // Un filtre seul sert à regarder le stock, pas à ajouter.
+  if (!writing.value && filter.value !== 'all') return []
   const stock = { items: items.value ?? [], freezers: freezers.value ?? [] }
   const known = suggestProducts(query.value, stock)
   const written = writtenProduct(query.value, known, stock)
@@ -74,9 +91,11 @@ function describe({ category, compartmentId, quantity }: Suggestion) {
   return quantity ? `${guess}. Il en reste ${quantity}.` : guess
 }
 
+const propositions = computed(() => suggestions.value.map(suggestion => ({ nom: suggestion.name, detail: describe(suggestion) })))
+
 async function choose(nom: string) {
   // Le bouton « retour » du téléphone retrouve la recherche telle quelle.
-  await navigateTo({ query: { q: query.value } }, { replace: true })
+  await navigateTo({ query: { q: query.value, filtre: filter.value === 'all' ? undefined : filter.value } }, { replace: true })
   await navigateTo({ path: '/ajouter', query: { nom } })
 }
 
@@ -97,8 +116,7 @@ watch(searching, (open) => {
         sur="telephone"
       >
         <UxEnteteRecherche
-          titre="Ajouter"
-          :sous-titre="query.trim() ? undefined : 'Écrivez un nom, ou reprenez un produit.'"
+          v-bind="answer"
           @fermer="closeSearch"
         />
       </UxSelonEcran>
@@ -142,12 +160,59 @@ watch(searching, (open) => {
       texte="Le service est momentanément indisponible."
     />
     <UxErreur :texte="loading.errors.value.message" />
-    <UxPropositions
-      v-if="searching"
-      libelle="Produits à ajouter"
-      :propositions="suggestions.map(suggestion => ({ nom: suggestion.name, detail: describe(suggestion) }))"
-      @choisir="choose"
-    />
+    <template v-if="searching">
+      <!-- Sur téléphone, la réponse est dans l'en-tête. -->
+      <UxSelonEcran sur="ordinateur">
+        <UxTexte niveau="section">
+          {{ answer.titre }}
+        </UxTexte>
+        <UxTexte niveau="discret">
+          {{ answer.sousTitre }}
+        </UxTexte>
+      </UxSelonEcran>
+      <UxFiltres
+        v-if="hasStock"
+        v-model="filter"
+        libelle="Filtres"
+        :options="filters"
+      />
+      <!-- Sans texte, les derniers produits passent devant le stock : les reprendre reste l'affaire de deux gestes. -->
+      <template v-if="!writing && propositions.length">
+        <UxTexte niveau="section">
+          Ajouter
+        </UxTexte>
+        <UxPropositions
+          libelle="Produits à ajouter"
+          :propositions="propositions"
+          @choisir="choose"
+        />
+        <UxTexte
+          v-if="hasStock"
+          niveau="section"
+        >
+          En stock
+        </UxTexte>
+      </template>
+      <UxResultats
+        v-if="result?.found.length"
+        libelle="En stock"
+      >
+        <UxLigneArticle
+          v-for="item in result.found"
+          :key="item.id"
+          :nom="item.name"
+          :quantite="item.quantity"
+          :echeance="deadline(item.bestBefore)"
+          :lieu="placeName(freezers ?? [], item.compartmentId)"
+        />
+      </UxResultats>
+      <UxPropositions
+        v-if="writing"
+        libelle="Produits à ajouter"
+        :propositions="propositions"
+        @choisir="choose"
+      />
+    </template>
     <template v-else>
       <UxColonnes v-if="rooms.length">
         <UxCongelateur
