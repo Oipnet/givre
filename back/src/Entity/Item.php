@@ -60,6 +60,21 @@ class Item implements HouseholdOwned
     #[ORM\JoinColumn(onDelete: 'SET NULL')]
     private ?Photo $photo = null;
 
+    /**
+     * Rang du dernier changement de l'article ou de son stock, écrit par App\Doctrine\RevisionListener.
+     */
+    #[ORM\Column(type: Types::BIGINT, insertable: false, updatable: false, options: ['default' => 0])]
+    private int $revision = 0;
+
+    /**
+     * Heure de la dernière modification de chaque champ, absente pour un champ jamais modifié.
+     * Des téléphones hors ligne peuvent modifier le même champ : le dernier modifié gagne, dans tout ordre d'arrivée.
+     *
+     * @var array<string, string>
+     */
+    #[ORM\Column(options: ['default' => '{}'])]
+    private array $editedAt = [];
+
     public function __construct(
         #[ORM\Id]
         #[ORM\Column(type: UuidType::NAME)]
@@ -102,7 +117,7 @@ class Item implements HouseholdOwned
         #[ORM\JoinColumn(onDelete: 'SET NULL')]
         private ?User $addedBy,
     ) {
-        $this->setName($name);
+        $this->name = trim($name);
     }
 
     public static function getHouseholdPath(): array
@@ -145,6 +160,7 @@ class Item implements HouseholdOwned
     public function setCompartment(Compartment $compartment): void
     {
         $this->compartment = $compartment;
+        $this->markEdited('compartment');
     }
 
     public function getHousehold(): Household
@@ -160,6 +176,7 @@ class Item implements HouseholdOwned
     public function setName(string $name): void
     {
         $this->name = trim($name);
+        $this->markEdited('name');
     }
 
     public function getCategory(): Category
@@ -170,6 +187,7 @@ class Item implements HouseholdOwned
     public function setCategory(Category $category): void
     {
         $this->category = $category;
+        $this->markEdited('category');
     }
 
     public function getFrozenOn(): \DateTimeImmutable
@@ -180,6 +198,7 @@ class Item implements HouseholdOwned
     public function setFrozenOn(\DateTimeImmutable $frozenOn): void
     {
         $this->frozenOn = $frozenOn;
+        $this->markEdited('frozenOn');
     }
 
     public function getBestBefore(): \DateTimeImmutable
@@ -190,6 +209,7 @@ class Item implements HouseholdOwned
     public function setBestBefore(\DateTimeImmutable $bestBefore): void
     {
         $this->bestBefore = $bestBefore;
+        $this->markEdited('bestBefore');
     }
 
     public function isBestBeforeManual(): bool
@@ -200,6 +220,7 @@ class Item implements HouseholdOwned
     public function setBestBeforeManual(bool $bestBeforeManual): void
     {
         $this->bestBeforeManual = $bestBeforeManual;
+        $this->markEdited('bestBeforeManual');
     }
 
     public function getWeight(): ?int
@@ -210,6 +231,33 @@ class Item implements HouseholdOwned
     public function setWeight(?int $weight): void
     {
         $this->weight = $weight;
+        $this->markEdited('weight');
+    }
+
+    /**
+     * Vrai si ce champ a été modifié après cette heure.
+     */
+    public function wasEditedAfter(string $field, \DateTimeImmutable $at): bool
+    {
+        $edited = $this->editedAt[self::editedKey($field)] ?? null;
+
+        return null !== $edited && new \DateTimeImmutable($edited) > $at;
+    }
+
+    /**
+     * Sans heure donnée, la modification a lieu maintenant.
+     */
+    public function markEdited(string $field, ?\DateTimeImmutable $at = null): void
+    {
+        $this->editedAt[self::editedKey($field)] = ($at ?? new \DateTimeImmutable())->format(\DateTimeInterface::RFC3339_EXTENDED);
+    }
+
+    /**
+     * La date limite et la façon dont elle a été choisie vont ensemble.
+     */
+    private static function editedKey(string $field): string
+    {
+        return 'bestBeforeManual' === $field ? 'bestBefore' : $field;
     }
 
     public function getPhoto(): ?Photo

@@ -24,6 +24,14 @@ final readonly class CreateItemProcessor implements ProcessorInterface
 
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): Item
     {
+        return $this->create($data);
+    }
+
+    /**
+     * @param NewItem $data déjà validé
+     */
+    public function create(NewItem $data): Item
+    {
         // La validation a déjà refusé une demande incomplète.
         \assert(null !== $data->id && null !== $data->compartment && null !== $data->category && null !== $data->frozenOn && null !== $data->bestBefore);
         $household = $data->compartment->getFreezer()->getHousehold();

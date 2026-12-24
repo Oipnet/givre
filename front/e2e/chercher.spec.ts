@@ -8,9 +8,8 @@ const answer = (page: Page) => page.getByRole('heading', { level: 1 })
 const results = (page: Page) => page.getByRole('region', { name: 'En stock' })
 const filter = (page: Page, name: string) => page.getByRole('group', { name: 'Filtres' }).getByRole('button', { name })
 
-/** Jour au format AAAA-MM-JJ, à tant de jours d'aujourd'hui, dans le fuseau du navigateur de test. */
-const parisDay = new Intl.DateTimeFormat('sv', { timeZone: 'Europe/Paris' })
-const day = (offset: number) => parisDay.format(Date.now() + offset * 86_400_000)
+/** Jour au format AAAA-MM-JJ, à tant de jours d'aujourd'hui, à l'heure du navigateur (`timezoneId`) et non du serveur de tests. */
+const day = (offset: number) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris' }).format(Date.now() + offset * 86_400_000)
 
 /** Un foyer dont le stock est simulé, pour fixer les dates. */
 async function openStock(page: Page) {

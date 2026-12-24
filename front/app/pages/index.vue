@@ -69,7 +69,15 @@ watch(searching, (open) => {
   filter.value = 'all'
 })
 
-const search = () => searching.value || navigateTo({ query: { q: '' } })
+// Pendant qu'une page se prépare, Nuxt ignore tout autre navigateTo. Taper puis valider aussitôt perdrait la touche Entrée :
+// quitter la recherche attend donc la fin de son ouverture.
+let opening: Promise<unknown> | undefined
+function search() {
+  if (searching.value || opening) return
+  opening = Promise.resolve(navigateTo({ query: { q: '' } })).finally(() => {
+    opening = undefined
+  })
+}
 const closeSearch = () => navigateTo('/', { replace: true })
 
 /** Sur grand écran, le stock reste affiché tant que rien n'est écrit. */
@@ -106,6 +114,7 @@ const propositions = computed(() => suggestions.value.map(suggestion => ({ nom: 
 
 /** Le retour retrouve la recherche telle quelle. */
 async function leaveFor(page: RouteLocationRaw) {
+  await opening
   if (searching.value) await navigateTo({ query: { q: query.value, filtre: filter.value === 'all' ? undefined : filter.value } }, { replace: true })
   await navigateTo(page)
 }
