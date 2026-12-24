@@ -14,11 +14,14 @@ use App\Entity\Category;
 use App\Entity\Compartment;
 use App\Entity\Freezer;
 use App\Entity\Household;
+use App\Entity\Invitation;
 use App\Entity\Item;
+use App\Entity\Member;
 use App\Entity\MemberRole;
 use App\Entity\Movement;
 use App\Entity\MovementType;
 use App\Entity\User;
+use App\Security\OpaqueToken;
 use App\Tests\ApiTestCase;
 use Symfony\Component\Uid\Uuid;
 
@@ -32,7 +35,8 @@ use Symfony\Component\Uid\Uuid;
 final class HouseholdIsolationTest extends ApiTestCase
 {
     /**
-     * Opérations qui ne portent sur les données d'aucun foyer existant.
+     * Opérations qui ne portent sur les données d'aucun foyer existant,
+     * ou qui en montrent le nom à qui présente le jeton d'une invitation (InvitationTest).
      */
     private const array WITHOUT_HOUSEHOLD_DATA = [
         'GET /health',
@@ -44,6 +48,7 @@ final class HouseholdIsolationTest extends ApiTestCase
         'POST /auth/sessions/refresh',
         'POST /auth/sessions/revoke',
         'POST /households',
+        'POST /invitations/preview',
     ];
 
     private User $insider;
@@ -69,11 +74,12 @@ final class HouseholdIsolationTest extends ApiTestCase
     private function createHouseholdData(User $owner): array
     {
         $household = new Household('Foyer de '.$owner->getFirstName());
-        $household->addMember($owner, MemberRole::Owner);
+        $member = $household->addMember($owner, MemberRole::Owner);
         $freezer = $household->addFreezer('Cuisine', ['Tiroir 1 (haut)', 'Tiroir 2 (bas)']);
         $compartment = $freezer->getCompartments()[0];
         self::assertNotNull($compartment);
         self::save($household);
+        $invitation = self::save(new Invitation($household, $owner, OpaqueToken::hash($household->getId()->toRfc4122()), new \DateTimeImmutable('+1 day')));
         $today = new \DateTimeImmutable('today');
         $item = self::save(new Item(Uuid::v7(), $compartment, 'Steaks hachés', Category::Meat, $today, $today, false, null, $owner));
         $movement = self::save(new Movement(Uuid::v7(), $item, MovementType::Entry, 3, $today, Uuid::v4(), $owner));
@@ -82,6 +88,8 @@ final class HouseholdIsolationTest extends ApiTestCase
             Household::class => $household->getId()->toRfc4122(),
             Freezer::class => $freezer->getId()->toRfc4122(),
             Compartment::class => $compartment->getId()->toRfc4122(),
+            Invitation::class => $invitation->getId()->toRfc4122(),
+            Member::class => $member->getId()->toRfc4122(),
             Item::class => $item->getId()->toRfc4122(),
             Movement::class => $movement->getId()->toRfc4122(),
         ];
@@ -97,6 +105,8 @@ final class HouseholdIsolationTest extends ApiTestCase
     private function creations(array $ids): array
     {
         return [
+            // L'identifiant d'une invitation, visible dans la liste, ne fait pas entrer dans le foyer.
+            'POST /invitations/accept' => ['token' => $ids[Invitation::class]],
             'POST /items' => [
                 'id' => Uuid::v7()->toRfc4122(),
                 'compartment' => '/api/compartments/'.$ids[Compartment::class],

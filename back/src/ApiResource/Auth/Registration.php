@@ -6,6 +6,7 @@ namespace App\ApiResource\Auth;
 
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Post;
+use App\Security\OpaqueToken;
 use App\State\Auth\RegistrationProcessor;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -33,6 +34,9 @@ final readonly class Registration
         )]
         #[\SensitiveParameter]
         public ?string $password = null,
+        #[Assert\Regex(pattern: OpaqueToken::PATTERN, message: 'Cette invitation n’est pas valide.')]
+        #[\SensitiveParameter]
+        public ?string $invitation = null,
     ) {
     }
 }

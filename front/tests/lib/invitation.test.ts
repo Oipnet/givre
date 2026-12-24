@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest'
+import { afterLogin, invitationUrl, readInvitation, readLoginLink, withInvitation } from '../../app/lib/invitation'
+
+const LOGIN = 'a'.repeat(64)
+const INVITATION = 'b'.repeat(64)
+
+describe('l’invitation dans l’adresse', () => {
+  it('relit le lien envoyé à la personne invitée', () => {
+    const url = new URL(invitationUrl('https://givre.example', INVITATION))
+
+    expect(url.pathname).toBe('/invitation')
+    expect(url.search).toBe('')
+    expect(readInvitation(url.hash)).toBe(INVITATION)
+  })
+
+  it('ignore un texte qui n’est pas un jeton', () => {
+    for (const hash of ['', '#', '#section', `#${INVITATION}0`, `#${INVITATION.toUpperCase()}`]) {
+      expect(readInvitation(hash), hash).toBeUndefined()
+    }
+  })
+
+  it('sépare le jeton de connexion et l’invitation du lien reçu par email', () => {
+    expect(readLoginLink(`#${LOGIN}.${INVITATION}`)).toEqual({ token: LOGIN, invitation: INVITATION })
+    expect(readLoginLink(`#${LOGIN}`)).toEqual({ token: LOGIN, invitation: undefined })
+    expect(readLoginLink('')).toEqual({ token: '', invitation: undefined })
+  })
+
+  it('ramène à l’invitation après la connexion, sinon à l’accueil', () => {
+    expect(afterLogin(INVITATION)).toEqual({ path: '/invitation', hash: `#${INVITATION}` })
+    expect(afterLogin()).toEqual({ path: '/' })
+    expect(withInvitation('/inscription')).toEqual({ path: '/inscription' })
+  })
+})

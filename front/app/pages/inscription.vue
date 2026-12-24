@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import { readInvitation, withInvitation } from '~/lib/invitation'
+
+/** Présente si la personne vient du lien d'une invitation. */
+const invitation = readInvitation(useRoute().hash)
+
 const firstName = ref('')
 const email = ref('')
 const password = ref('')
@@ -11,6 +16,7 @@ const { pending, errors, submit } = useSubmission(async () => {
     body: {
       firstName: firstName.value,
       email: email.value,
+      invitation,
       ...(withPassword.value && { password: password.value }),
     },
   })
@@ -23,7 +29,7 @@ const { pending, errors, submit } = useSubmission(async () => {
     <template #entete>
       <UxEntete
         titre="Créer un compte"
-        retour="/connexion"
+        :retour="withInvitation('/connexion', invitation)"
       />
     </template>
 
