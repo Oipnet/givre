@@ -10,9 +10,10 @@ defineProps<{
   <section class="flex flex-col gap-3.5 rounded-[1.25rem] bg-tiroir p-4 text-encre">
     <div
       v-if="titre || $slots.action"
-      class="flex items-center gap-2"
+      class="flex flex-wrap items-center justify-end gap-2"
     >
-      <div class="min-w-0 flex-1">
+      <!-- Sur un petit téléphone, l'action passe dessous plutôt que de couper le titre. -->
+      <div class="min-w-24 flex-1">
         <h2
           v-if="titre"
           class="text-xl leading-tight font-semibold wrap-break-word"
