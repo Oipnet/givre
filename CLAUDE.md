@@ -16,6 +16,7 @@ navigateur ──> Caddy (service app, HTTPS) ──> serveur Nuxt (service fron
 ## Commandes
 
 Tout tourne dans Docker : `docker compose up --build`, puis <http://localhost:8080>. L'API et sa documentation sont sur <http://localhost:8081/api/docs>. Les emails envoyés arrivent dans Mailpit, sur <http://localhost:8025>.
+Ces ports se changent dans `.env` à la racine (modèle : `.env.example`), jamais dans `compose.override.yaml`.
 Au démarrage, `app` installe les dépendances Composer et passe les migrations ; `front` installe les dépendances pnpm.
 
 | Contrôle | Commande |
