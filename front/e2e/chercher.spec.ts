@@ -76,7 +76,7 @@ test('les filtres se combinent avec le texte et survivent au bouton retour', asy
   await expect(results(page)).toHaveText(/Blancs de poulet.*Poulet entier/)
   await field(page).fill('soupe')
   await expect(answer(page)).toHaveText('Rien dans « Volaille »')
-  await expect(page.getByText('Il en reste 2 hors de ce filtre.')).toBeVisible()
+  await expect(page.getByRole('banner').getByText('Il en reste 2 hors de ce filtre.')).toBeVisible()
 
   await page.getByRole('list', { name: 'Produits à ajouter' }).getByRole('button', { name: /^Soupe de potiron/ }).click()
   await expect(page.getByRole('heading', { name: 'Soupe de potiron' })).toBeVisible()

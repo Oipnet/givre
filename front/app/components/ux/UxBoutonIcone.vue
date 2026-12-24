@@ -10,6 +10,8 @@ const { variante = 'tiroir', taille = 'normale' } = defineProps<{
   variante?: 'tiroir' | 'touche' | 'action' | 'entete' | 'onglet'
   taille?: 'normale' | 'grande' | 'geante'
   desactive?: boolean
+  /** Écrit aussi le libellé à côté de l'icône, sur grand écran. */
+  etendu?: boolean
   /** Avec une destination, le bouton est un lien. `desactive` est alors sans effet. */
   vers?: RouteLocationRaw
 }>()
@@ -35,11 +37,15 @@ const TAILLES = {
     v-bind="vers ? { to: vers } : { type: 'button', disabled: desactive }"
     :aria-label="libelle"
     class="flex shrink-0 items-center justify-center"
-    :class="[CLASSES_VARIANTE[variante], TAILLES[taille].classe, UX_APPUI]"
+    :class="[CLASSES_VARIANTE[variante], TAILLES[taille].classe, etendu && 'lg:w-auto lg:gap-2.5 lg:bg-onglet lg:px-4', UX_APPUI]"
   >
     <UxIcone
       :nom="icone"
       :taille="TAILLES[taille].icone"
     />
+    <span
+      v-if="etendu"
+      class="hidden font-semibold lg:inline"
+    >{{ libelle }}</span>
   </component>
 </template>

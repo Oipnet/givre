@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { describeCompartments } from '~/lib/freezers'
 import { invitationUrl } from '~/lib/invitation'
 
 definePageMeta({ middleware: 'household' })
@@ -9,9 +10,10 @@ const formatDay = new Intl.DateTimeFormat('fr', { day: 'numeric', month: 'long' 
 const { account } = useAccount()
 const { household } = useHousehold()
 const { members, invitations, isOwner, load, invite, cancelInvitation, removeMember } = useMembers(() => household.value?.id)
+const { freezers, load: loadFreezers } = useFreezers()
 const created = ref<CreatedInvitation>()
 
-const loading = useSubmission(load)
+const loading = useSubmission(() => Promise.all([load(), loadFreezers()]))
 const inviting = useSubmission(async () => {
   created.value = await invite()
 })
@@ -36,7 +38,7 @@ onMounted(loading.submit)
 </script>
 
 <template>
-  <UxEcran>
+  <UxEcran disposition="large">
     <template #entete>
       <UxEntete
         :titre="household?.name ?? 'Notre foyer'"
@@ -45,57 +47,77 @@ onMounted(loading.submit)
     </template>
 
     <UxErreur :texte="failure" />
-    <UxBouton
-      variante="secondaire"
-      vers="/congelateurs"
-    >
-      Congélateurs et tiroirs
-    </UxBouton>
-    <UxCarte titre="Membres">
-      <UxLigne
-        v-for="member in members"
-        :key="member.id"
-        :titre="member.firstName"
-        :detail="member.userId === account?.id ? `${ROLES[member.role]} (vous)` : ROLES[member.role]"
-        pastille
-        :action="isOwner && member.role !== 'owner' ? 'Retirer' : undefined"
-        :confirmation="`Retirer ${member.firstName} du foyer ?`"
-        :desactive="pending"
-        @agir="actOn(member.id, removing)"
-      />
-      <UxBouton
-        v-if="isOwner"
-        icone="partager"
-        :desactive="pending"
-        @click="inviting.submit"
+    <UxColonnes>
+      <UxSelonEcran sur="telephone">
+        <UxBouton
+          variante="secondaire"
+          vers="/congelateurs"
+        >
+          Congélateurs et tiroirs
+        </UxBouton>
+      </UxSelonEcran>
+      <UxCarte titre="Membres">
+        <UxLigne
+          v-for="member in members"
+          :key="member.id"
+          :titre="member.firstName"
+          :detail="member.userId === account?.id ? `${ROLES[member.role]} (vous)` : ROLES[member.role]"
+          pastille
+          :action="isOwner && member.role !== 'owner' ? 'Retirer' : undefined"
+          :confirmation="`Retirer ${member.firstName} du foyer ?`"
+          :desactive="pending"
+          @agir="actOn(member.id, removing)"
+        />
+        <UxBouton
+          v-if="isOwner"
+          icone="partager"
+          :desactive="pending"
+          @click="inviting.submit"
+        >
+          Inviter par lien
+        </UxBouton>
+      </UxCarte>
+      <UxSelonEcran sur="ordinateur">
+        <UxCarte titre="Congélateurs">
+          <UxLigneOrdre
+            v-for="freezer in freezers"
+            :key="freezer.id"
+            :nom="freezer.name"
+            :detail="describeCompartments(freezer.compartments.map(({ name }) => name))"
+            :vers="`/congelateurs/${freezer.id}`"
+            premier
+            dernier
+          />
+          <UxBouton vers="/congelateurs">
+            Gérer les congélateurs
+          </UxBouton>
+        </UxCarte>
+      </UxSelonEcran>
+      <UxCarte
+        v-if="created"
+        titre="Lien d’invitation"
       >
-        Inviter par lien
-      </UxBouton>
-    </UxCarte>
-    <UxCarte
-      v-if="created"
-      titre="Lien d’invitation"
-    >
-      <UxPartage
-        libelle="Lien à envoyer"
-        :lien="invitationUrl(origin, created.token)"
-        message="Rejoins notre foyer sur Givre, pour savoir ce qu’il y a dans nos congélateurs."
-        aide="Pour une seule personne. Il ne sera plus affiché ensuite."
-      />
-    </UxCarte>
-    <UxCarte
-      v-if="invitations.length"
-      titre="Invitations en attente"
-    >
-      <UxLigne
-        v-for="invitation in invitations"
-        :key="invitation.id"
-        :titre="invitation.id === created?.id ? 'Nouveau lien' : 'Lien envoyé'"
-        :detail="`Expire le ${formatDay.format(new Date(invitation.expiresAt))}`"
-        action="Annuler"
-        :desactive="pending"
-        @agir="actOn(invitation.id, cancelling)"
-      />
-    </UxCarte>
+        <UxPartage
+          libelle="Lien à envoyer"
+          :lien="invitationUrl(origin, created.token)"
+          message="Rejoins notre foyer sur Givre, pour savoir ce qu’il y a dans nos congélateurs."
+          aide="Pour une seule personne. Il ne sera plus affiché ensuite."
+        />
+      </UxCarte>
+      <UxCarte
+        v-if="invitations.length"
+        titre="Invitations en attente"
+      >
+        <UxLigne
+          v-for="invitation in invitations"
+          :key="invitation.id"
+          :titre="invitation.id === created?.id ? 'Nouveau lien' : 'Lien envoyé'"
+          :detail="`Expire le ${formatDay.format(new Date(invitation.expiresAt))}`"
+          action="Annuler"
+          :desactive="pending"
+          @agir="actOn(invitation.id, cancelling)"
+        />
+      </UxCarte>
+    </UxColonnes>
   </UxEcran>
 </template>
