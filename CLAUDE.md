@@ -55,6 +55,8 @@ Une page charge ses données par un composable (`app/composables/`). Les types �
 - **Toute donnée d'un foyer est une entité qui implémente `HouseholdOwned`.** `HouseholdExtension` limite alors chaque lecture, modification et suppression aux foyers de la personne connectée ; le reste répond 404. Ce filtre ne couvre pas une requête Doctrine écrite à la main dans un provider ou un processor : la limiter soi-même.
 - `HouseholdIsolationTest` parcourt toutes les opérations de l'API et échoue tant qu'une nouvelle ressource n'a pas d'exemple dans `createHouseholdData()`, ou une création de corps dans `creations()`.
 - Les ressources de l'API sont dans `src/ApiResource/` ou `src/Entity/`, leurs providers et processors dans `src/State/`.
+- Une création sous un parent (`POST /households/{householdId}/freezers`) prend `ParentProvider` comme provider : un parent d'un autre foyer répond 404. Son corps est une classe `New…` de `src/ApiResource/`.
+- Un congélateur a toujours au moins un emplacement, et un article se range dans un emplacement. `Positioned` gère l'ordre : `PATCH {"position": n}`.
 - L'API parle JSON ; les erreurs suivent `application/problem+json`, et leur `detail` peut être montré à l'utilisateur : l'écrire en français.
 - Les tests de l'API étendent `App\Tests\ApiTestCase` et utilisent `createApiClient()`. Chaque test est annulé en base par une transaction.
 - `back/AGENTS.md` vient de la recette Symfony. Il reste utile pour les conventions de Symfony 8.2, sauf les commandes `symfony …`, remplacées ici par `docker compose exec app`, et la langue, fixée ci-dessous.

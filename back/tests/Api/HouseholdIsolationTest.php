@@ -10,6 +10,8 @@ use ApiPlatform\Metadata\Link;
 use ApiPlatform\Metadata\NotExposed;
 use ApiPlatform\Metadata\Resource\Factory\ResourceMetadataCollectionFactoryInterface;
 use ApiPlatform\Metadata\Resource\Factory\ResourceNameCollectionFactoryInterface;
+use App\Entity\Compartment;
+use App\Entity\Freezer;
 use App\Entity\Household;
 use App\Entity\MemberRole;
 use App\Entity\User;
@@ -64,10 +66,15 @@ final class HouseholdIsolationTest extends ApiTestCase
     {
         $household = new Household('Foyer de '.$owner->getFirstName());
         $household->addMember($owner, MemberRole::Owner);
+        $freezer = $household->addFreezer('Cuisine', ['Tiroir 1 (haut)', 'Tiroir 2 (bas)']);
+        $compartment = $freezer->getCompartments()[0];
+        self::assertNotNull($compartment);
         self::save($household);
 
         return [
             Household::class => $household->getId()->toRfc4122(),
+            Freezer::class => $freezer->getId()->toRfc4122(),
+            Compartment::class => $compartment->getId()->toRfc4122(),
         ];
     }
 

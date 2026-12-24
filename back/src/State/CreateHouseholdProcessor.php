@@ -6,6 +6,7 @@ namespace App\State;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
+use App\ApiResource\NewHousehold;
 use App\Entity\Household;
 use App\Entity\MemberRole;
 use App\Security\CurrentUser;
@@ -14,7 +15,7 @@ use Doctrine\ORM\EntityManagerInterface;
 /**
  * La personne qui crée un foyer en devient propriétaire.
  *
- * @implements ProcessorInterface<Household, Household>
+ * @implements ProcessorInterface<NewHousehold, Household>
  */
 final readonly class CreateHouseholdProcessor implements ProcessorInterface
 {
@@ -26,10 +27,14 @@ final readonly class CreateHouseholdProcessor implements ProcessorInterface
 
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): Household
     {
-        $data->addMember($this->currentUser->get(), MemberRole::Owner);
-        $this->entityManager->persist($data);
+        $household = new Household($data->name);
+        $household->addMember($this->currentUser->get(), MemberRole::Owner);
+        foreach ($data->freezers as $freezer) {
+            $household->addFreezer($freezer->name, $freezer->compartments);
+        }
+        $this->entityManager->persist($household);
         $this->entityManager->flush();
 
-        return $data;
+        return $household;
     }
 }
