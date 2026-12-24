@@ -45,6 +45,12 @@ describe('draftErrors', () => {
   })
 })
 
+describe('newDraft', () => {
+  it.each([[6, 6], [undefined, 1], [NaN, 1], [-2, 1], [500, 99]])('avec %s, demande %s unités', (asked, quantity) => {
+    expect(newDraft({ name: 'Pain', category: 'bread', quantity: 0 }, asked).quantity).toBe(quantity)
+  })
+})
+
 describe('toNewItem', () => {
   it('dit si la date limite a été choisie à la main', () => {
     const { itemId, ...rest } = draft({ name: ' Steaks ', weight: '750' })

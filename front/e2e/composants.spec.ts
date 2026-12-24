@@ -43,11 +43,11 @@ test('la quantité s’arrête à ses limites', async ({ page }) => {
 
   await more.click()
   await more.click()
-  await expect(group.getByRole('status')).toHaveText('5')
+  await expect(group.getByRole('textbox')).toHaveValue('5')
   await expect(more).toBeDisabled()
 
   for (let i = 0; i < 4; i++) await less.click()
-  await expect(group.getByRole('status')).toHaveText('1')
+  await expect(group.getByRole('textbox')).toHaveValue('1')
   await expect(less).toBeDisabled()
 })
 

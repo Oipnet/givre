@@ -34,8 +34,35 @@ test('un nouveau produit, puis le même en deux gestes', async ({ page }) => {
   await field(page).click()
   await suggestion(page, /^Haricots verts Légumes, Garage, Tiroir 2\. Il en reste 3\./).click()
   await page.getByRole('button', { name: 'Ranger' }).click()
-  await expect(page.getByText('Rangé dans Tiroir 2 : 1 × Haricots verts')).toBeVisible()
+  await expect(page.getByText('Rangé dans Tiroir 2 : 1 × Haricots verts, 4 en tout')).toBeVisible()
+  // Une seule ligne avec le total, et les deux lots gardés derrière.
+  await expect(page.getByRole('region', { name: 'Tiroir 2' })).toContainText(/4\s*Haricots verts/)
   expect(await readItems(page)).toHaveLength(2)
+})
+
+test('« 6 steaks » en range six d’un coup, ajoutés à ceux du tiroir', async ({ page }) => {
+  await signUpWithFreezers(page, ['Cuisine'])
+  const drawer = page.getByRole('region', { name: 'Tiroir 1 (haut)' })
+
+  await field(page).click()
+  await field(page).fill('6 steaks')
+  await suggestion(page, /^6 × Steaks hachés/).click()
+  const quantity = page.getByRole('textbox', { name: 'Quantité, Steaks hachés' })
+  await expect(quantity).toHaveValue('6')
+  await page.getByRole('button', { name: 'Ranger' }).click()
+  await expect(drawer).toContainText(/6\s*Steaks hachés/)
+
+  // Au singulier, c'est le même produit.
+  await field(page).click()
+  await field(page).fill('steak haché')
+  await field(page).press('Enter')
+  await quantity.click()
+  await page.keyboard.type('12')
+  await page.getByRole('button', { name: 'Ranger' }).click()
+
+  await expect(page.getByText('Rangé dans Tiroir 1 (haut) : 12 × Steaks hachés, 18 en tout')).toBeVisible()
+  await expect(drawer).toContainText(/18\s*Steaks hachés/)
+  await expect(drawer.getByRole('button', { name: 'Sortir 1 Steaks hachés' })).toHaveCount(1)
 })
 
 test('un nom libre se range aussi, et « Annuler » le retire', async ({ page }) => {
