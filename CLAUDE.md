@@ -49,6 +49,10 @@ Une page exige une connexion, sauf si elle est dans la liste de `app/middleware/
 
 Une page qui montre un foyer porte `middleware: 'household'` : sans foyer, l'assistant (`/bienvenue`) s'ouvre. `useHousehold()` donne le foyer courant, `useFreezers()` ses congélateurs.
 
+L'ajout passe par la recherche de l'accueil (`/?q=…`), puis par `/ajouter?nom=…`. La recherche reste dans `pages/index.vue` : changer de page fermerait le clavier de l'iPhone. `app/lib/suggestions.ts` devine la catégorie et l'emplacement, `app/lib/draft.ts` décrit le produit en cours d'ajout.
+
+`useItems()` donne les articles, y compris ceux à zéro, et change le stock (`add()`, `move()`). `useUndo()` propose « Annuler » sur l'accueil après une action.
+
 Une page charge ses données par un composable (`app/composables/`). Les types échangés entre `server/` et `app/` sont dans `shared/types/`.
 
 ## Règles du back

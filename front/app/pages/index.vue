@@ -1,12 +1,20 @@
 <script setup lang="ts">
-/** Les tiroirs du congélateur choisi. Les articles arrivent avec la story #11. */
+import { categoryNames } from '~/lib/categories'
+import type { Suggestion } from '~/lib/suggestions'
+import { placeName, suggestProducts, writtenProduct } from '~/lib/suggestions'
+
+/**
+ * Les tiroirs du congélateur choisi, et la recherche (`/?q=…`). La recherche n'est pas une autre page :
+ * le champ du bas reste en place, sinon le clavier de l'iPhone se fermerait à l'ouverture.
+ */
 definePageMeta({ middleware: 'household' })
 
 const { logout } = useAccount()
 const { household } = useHousehold()
 const { freezers, load } = useFreezers()
+const { items, load: loadItems } = useItems()
 
-const loading = useSubmission(load)
+const loading = useSubmission(() => Promise.all([load(), loadItems()]))
 onMounted(() => household.value && loading.submit())
 
 const chosen = useState('chosen-freezer', () => '')
@@ -19,12 +27,56 @@ const tab = computed({
 })
 
 const leaving = useSubmission(logout)
+
+const route = useRoute()
+const searching = computed(() => route.query.q !== undefined)
+const query = ref(String(route.query.q ?? ''))
+watch(searching, (open) => {
+  if (!open) query.value = ''
+})
+
+const search = () => searching.value || navigateTo({ query: { q: '' } })
+const closeSearch = () => navigateTo('/', { replace: true })
+
+const suggestions = computed(() => {
+  const stock = { items: items.value ?? [], freezers: freezers.value ?? [] }
+  const known = suggestProducts(query.value, stock)
+  const written = writtenProduct(query.value, known, stock)
+  return written ? [...known, written] : known
+})
+
+function describe({ category, compartmentId, quantity }: Suggestion) {
+  const guess = [categoryNames[category], placeName(freezers.value ?? [], compartmentId)].filter(Boolean).join(', ')
+  return quantity ? `${guess}. Il en reste ${quantity}.` : guess
+}
+
+async function choose(nom: string) {
+  // Le bouton « retour » du téléphone retrouve la recherche telle quelle.
+  await navigateTo({ query: { q: query.value } }, { replace: true })
+  await navigateTo({ path: '/ajouter', query: { nom } })
+}
+
+const { message, undo } = useUndo()
+const undoing = useSubmission(undo)
+// Le message couvrirait les propositions les plus proches du pouce.
+watch(searching, (open) => {
+  if (open) message.value = null
+})
 </script>
 
 <template>
   <UxEcran>
     <template #entete>
-      <UxEntete titre="Givre">
+      <UxEnteteRecherche
+        v-if="searching"
+        titre="Ajouter"
+        :sous-titre="query.trim() ? undefined : 'Écrivez un nom, ou reprenez un produit.'"
+        @fermer="closeSearch"
+      />
+      <UxEntete
+        v-else
+        titre="Givre"
+      >
         <template #actions>
           <UxBoutonIcone
             icone="foyer"
@@ -47,25 +99,51 @@ const leaving = useSubmission(logout)
       texte="Le service est momentanément indisponible."
     />
     <UxErreur :texte="loading.errors.value.message" />
-    <UxTiroir
-      v-for="compartment in freezer?.compartments"
-      :key="compartment.id"
-      :nom="compartment.name"
-      vide="Rien pour le moment."
+    <UxErreur :texte="undoing.errors.value.message" />
+    <UxPropositions
+      v-if="searching"
+      libelle="Produits à ajouter"
+      :propositions="suggestions.map(suggestion => ({ nom: suggestion.name, detail: describe(suggestion) }))"
+      @choisir="choose"
     />
-    <template v-if="freezers?.length === 0">
-      <UxTexte>Votre foyer n’a pas de congélateur.</UxTexte>
-      <UxBouton vers="/congelateurs">
-        En ajouter un
+    <template v-else>
+      <UxTiroir
+        v-for="compartment in freezer?.compartments"
+        :key="compartment.id"
+        :nom="compartment.name"
+        vide="Rien pour le moment."
+      />
+      <template v-if="freezers?.length === 0">
+        <UxTexte>Votre foyer n’a pas de congélateur.</UxTexte>
+        <UxBouton vers="/congelateurs">
+          En ajouter un
+        </UxBouton>
+      </template>
+      <UxErreur :texte="leaving.errors.value.message" />
+      <UxBouton
+        variante="discret"
+        :desactive="leaving.pending.value"
+        @click="leaving.submit()"
+      >
+        Se déconnecter
       </UxBouton>
     </template>
-    <UxErreur :texte="leaving.errors.value.message" />
-    <UxBouton
-      variante="discret"
-      :desactive="leaving.pending.value"
-      @click="leaving.submit()"
+
+    <template #message>
+      <UxAnnulation
+        v-model="message"
+        @annuler="undoing.submit()"
+      />
+    </template>
+    <template
+      v-if="freezers?.length"
+      #pied
     >
-      Se déconnecter
-    </UxBouton>
+      <UxBarreAction
+        v-model="query"
+        @ecrire="search"
+        @valider="query.trim() && choose(query)"
+      />
+    </template>
   </UxEcran>
 </template>
