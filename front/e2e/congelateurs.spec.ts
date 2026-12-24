@@ -43,6 +43,24 @@ test('l’assistant crée le foyer, ses congélateurs et leurs tiroirs', async (
   await expect(page).toHaveURL('/')
 })
 
+test('une même pièce peut avoir deux congélateurs', async ({ page }) => {
+  await signUp(page)
+  await page.getByRole('button', { name: 'Continuer' }).click()
+  await page.getByRole('button', { name: 'Cuisine', exact: true }).click()
+  await page.getByRole('button', { name: 'Cuisine 2', exact: true }).click()
+  await page.getByRole('button', { name: 'Continuer' }).click()
+  await page.getByRole('button', { name: 'Un de moins, Cuisine 2' }).click()
+  await page.getByRole('button', { name: 'Ouvrir Givre' }).click()
+  const tabs = page.getByRole('group', { name: 'Congélateurs' }).getByRole('button')
+  await expect(tabs).toHaveText(['Cuisine', 'Cuisine 2'])
+
+  await page.goto('/congelateurs')
+  await page.getByRole('button', { name: 'Autre nom' }).click()
+  await page.getByRole('textbox', { name: 'Nom du congélateur' }).fill('cuisine')
+  await page.getByRole('button', { name: 'Ajouter', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'cuisine 3' })).toBeVisible()
+})
+
 test('ajouter, renommer, ranger et retirer', async ({ page }) => {
   await signUp(page)
   await page.getByRole('button', { name: 'Continuer' }).click()

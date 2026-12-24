@@ -71,22 +71,17 @@ test('une liste se range avec les flèches', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Monter Tiroir 1 (haut)' })).toBeEnabled()
 })
 
-test('un nom déjà utilisé n’est ni proposé ni accepté', async ({ page }) => {
-  const garage = page.getByRole('button', { name: 'Garage', exact: true })
-  // Seul l'onglet de l'en-tête porte ce nom : la suggestion est retirée.
-  await expect(garage).toHaveCount(1)
+test('un nom déjà utilisé est proposé, et accepté, avec un numéro', async ({ page }) => {
+  await page.getByRole('button', { name: 'Garage 2', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Garage 3', exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: 'Autre nom' }).click()
   const field = page.getByRole('textbox', { name: 'Nom du congélateur' })
   await expect(field).toBeFocused()
   await field.fill(' garage ')
   await field.press('Enter')
-  await expect(field).toHaveAccessibleDescription('Ce nom est déjà utilisé.')
-
-  await field.fill('cave')
-  await field.press('Enter')
   await expect(field).toBeHidden()
-  await expect(page.getByRole('button', { name: 'Cave', exact: true })).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Garage 4', exact: true })).toBeVisible()
 })
 
 test('un champ en erreur est relié à son message', async ({ page }) => {

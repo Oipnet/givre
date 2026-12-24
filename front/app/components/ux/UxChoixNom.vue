@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { sameName } from '~/lib/freezers'
+import { freeName, sameName } from '~/lib/freezers'
 
 /**
  * Choix d'un nom : un appui sur une suggestion, ou « Autre nom » pour l'écrire.
- * Émet `choisir`. `pris` liste les noms déjà utilisés, retirés des suggestions et refusés.
+ * Émet `choisir`. `pris` liste les noms déjà utilisés : on peut les reprendre, avec un numéro (« Cuisine 2 »).
  */
 const { suggestions, pris = [], longueur = 80 } = defineProps<{
   suggestions: readonly string[]
@@ -20,26 +20,20 @@ const saisie = defineModel<string>({ default: '' })
 const emit = defineEmits<{ choisir: [nom: string] }>()
 
 const ouvert = ref(false)
-const erreur = ref('')
 
-const dejaPris = (nom: string) => pris.some(autre => sameName(autre, nom))
-const restantes = computed(() => suggestions.filter(nom => !dejaPris(nom)))
-
-watch(saisie, () => {
-  erreur.value = ''
+/** Les noms encore libres d'abord, puis ceux déjà utilisés, avec leur numéro. */
+const proposes = computed(() => {
+  const dejaPris = (nom: string) => pris.some(autre => sameName(autre, nom))
+  return suggestions
+    .toSorted((a, b) => Number(dejaPris(a)) - Number(dejaPris(b)))
+    .map(nom => freeName(nom, pris))
 })
 
-/** Choisit le nom écrit. Rend `false` s'il est refusé ; un champ vide n'est pas une erreur ici. */
-function valider(): boolean {
-  const nom = saisie.value.trim()
-  if (nom && dejaPris(nom)) {
-    erreur.value = 'Ce nom est déjà utilisé.'
-    return false
-  }
-  if (nom) emit('choisir', nom)
+/** Choisit le nom écrit. Un champ vide n'est pas une erreur ici. */
+function valider() {
+  if (saisie.value.trim()) emit('choisir', freeName(saisie.value, pris))
   saisie.value = ''
   ouvert.value = false
-  return true
 }
 
 defineExpose({ valider })
@@ -49,7 +43,7 @@ defineExpose({ valider })
   <div class="flex flex-col gap-3.5">
     <div class="flex flex-wrap gap-2.5">
       <button
-        v-for="nom in restantes"
+        v-for="nom in proposes"
         :key="nom"
         type="button"
         :disabled="desactive"
@@ -77,7 +71,6 @@ defineExpose({ valider })
       <UxChamp
         v-model="saisie"
         :libelle="libelle"
-        :erreur="erreur"
         :maxlength="longueur"
         autocomplete="off"
         autofocus
