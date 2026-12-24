@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import type { RouteLocationRaw } from 'vue-router'
 import { categoryNames } from '~/lib/categories'
 import type { Filter } from '~/lib/search'
+import type { StockLine } from '~/lib/stock'
 import type { Suggestion } from '~/lib/suggestions'
 import { askStock, availableFilters, filterNames, isFilter } from '~/lib/search'
 import { deadline, stockByCompartment } from '~/lib/stock'
@@ -95,11 +97,16 @@ function describe({ category, compartmentId, quantity }: Suggestion) {
 
 const propositions = computed(() => suggestions.value.map(suggestion => ({ nom: suggestion.name, detail: describe(suggestion) })))
 
-async function choose(nom: string) {
-  // Le bouton « retour » du téléphone retrouve la recherche telle quelle.
-  await navigateTo({ query: { q: query.value, filtre: filter.value === 'all' ? undefined : filter.value } }, { replace: true })
-  await navigateTo({ path: '/ajouter', query: { nom, quantite: asked.value.quantity } })
+/** Le retour retrouve la recherche telle quelle. */
+async function leaveFor(page: RouteLocationRaw) {
+  if (searching.value) await navigateTo({ query: { q: query.value, filtre: filter.value === 'all' ? undefined : filter.value } }, { replace: true })
+  await navigateTo(page)
 }
+
+const choose = (nom: string) => leaveFor({ path: '/ajouter', query: { nom, quantite: asked.value.quantity } })
+
+/** Une ligne à zéro, gardée le temps d'annuler, ne s'ouvre pas. */
+const open = ({ lots: [lot] }: StockLine) => lot && leaveFor(`/produits/${lot.id}`)
 
 // Le message couvrirait les propositions les plus proches du pouce.
 watch(searching, (open) => {
@@ -210,6 +217,7 @@ watch(searching, (open) => {
           :quantite="item.quantity"
           :echeance="deadline(item.bestBefore)"
           :lieu="placeName(freezers ?? [], item.compartmentId)"
+          @ouvrir="open(item)"
           @sortir="takeOut(item)"
         />
       </UxResultats>
@@ -245,6 +253,7 @@ watch(searching, (open) => {
                 :nom="item.name"
                 :quantite="item.quantity"
                 :echeance="deadline(item.bestBefore)"
+                @ouvrir="open(item)"
                 @sortir="takeOut(item)"
               />
             </template>

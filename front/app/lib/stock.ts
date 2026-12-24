@@ -85,12 +85,16 @@ export function stockLines(items: readonly Item[], kept?: KeptLine): StockLine[]
   return lines.sort((a, b) => urgency(a).localeCompare(urgency(b)) || a.name.localeCompare(b.name, 'fr'))
 }
 
+/** Tous les articles de la même ligne qu'un article, lui compris, épuisés ou non. Vide s'il n'existe pas. */
+export function lineItems(items: readonly Item[], itemId: string): Item[] {
+  const item = items.find(({ id }) => id === itemId)
+  return item ? items.filter(other => lineId(other) === lineId(item)) : []
+}
+
 /** La ligne où se trouve un article, même s'il n'en reste plus. */
 export function lineOf(items: readonly Item[], itemId: string): StockLine | undefined {
-  const item = items.find(({ id }) => id === itemId)
-  if (!item) return undefined
-  const id = lineId(item)
-  return stockLines(items.filter(other => lineId(other) === id), { id, bestBefore: item.bestBefore })[0]
+  const group = lineItems(items, itemId)
+  return group[0] && stockLines(group, { id: lineId(group[0]), bestBefore: group[0].bestBefore })[0]
 }
 
 /** Les lignes en stock, rangées par identifiant d'emplacement. */

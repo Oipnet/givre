@@ -5,7 +5,10 @@ export interface Echeance {
   texte: string
 }
 
-defineProps<Echeance>()
+defineProps<Echeance & {
+  /** Plus lisible, pour une fiche. */
+  grande?: boolean
+}>()
 
 const CLASSES = {
   bon: 'text-discret',
@@ -16,7 +19,6 @@ const CLASSES = {
 
 <template>
   <span
-    class="text-sm"
-    :class="CLASSES[etat]"
+    :class="[CLASSES[etat], grande ? 'text-lg' : 'text-sm']"
   >{{ texte }}</span>
 </template>

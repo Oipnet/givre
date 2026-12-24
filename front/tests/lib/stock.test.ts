@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyMovement, deadline, lineOf, stockByCompartment, stockLines } from '../../app/lib/stock'
+import { applyMovement, deadline, lineItems, lineOf, stockByCompartment, stockLines } from '../../app/lib/stock'
 import type { Item } from '../../shared/types/item'
 
 describe('deadline', () => {
@@ -32,6 +32,7 @@ const item = (name: string, compartmentId: string, bestBefore: string, quantity 
   addedBy: null,
   quantity,
   balance: quantity,
+  photoId: null,
 })
 
 describe('applyMovement', () => {
@@ -113,4 +114,10 @@ describe('lineOf', () => {
     expect(lineOf(items.slice(0, 1), 'Pain')).toMatchObject({ name: 'Pain', quantity: 0, bestBefore: '2027-01-03', lots: [] })
     expect(lineOf(items, 'parti')).toBeUndefined()
   })
+})
+
+it('lineItems rend tous les lots d’une ligne, même épuisés', () => {
+  const items = [item('Pain', 'haut', '2027-01-03', 0), item('Pains', 'haut', '2027-02-01', 2), item('Pain ', 'bas', '2027-01-01')]
+  expect(lineItems(items, 'Pains').map(({ id }) => id)).toEqual(['Pain', 'Pains'])
+  expect(lineItems(items, 'parti')).toEqual([])
 })

@@ -1,7 +1,7 @@
 import type { StockLine } from '~/lib/stock'
 import { lineOf } from '~/lib/stock'
 
-/** La sortie « −1 » : elle agit tout de suite, et « Annuler » reste proposé quelques secondes. */
+/** La sortie « −1 » et son contraire : chacun agit tout de suite, et « Annuler » reste proposé quelques secondes. */
 export function useExit() {
   const { items, move } = useItems()
   const { offer, warn } = useUndo()
@@ -36,5 +36,15 @@ export function useExit() {
     }
   }
 
-  return { takeOut }
+  /** Remet une unité dans un lot, par une correction. */
+  async function putBack({ id, name, balance }: Item) {
+    // Un stock négatif s'affiche à zéro : il faut d'abord le combler pour qu'une unité apparaisse.
+    const quantity = 1 - Math.min(0, balance)
+    const sent = move(id, 'correction', quantity)
+    const line = items.value && lineOf(items.value, id)
+    offer(`${name} : il y en a ${line?.quantity}`, () => move(id, 'correction', -quantity, undefined, sent), line)
+    await sent.catch(() => warn(`${name} : la correction n’a pas été enregistrée. Réessayez.`))
+  }
+
+  return { takeOut, putBack }
 }

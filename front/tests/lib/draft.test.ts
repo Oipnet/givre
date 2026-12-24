@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Draft } from '../../app/lib/draft'
-import { draftBestBefore, draftErrors, newDraft, toNewItem } from '../../app/lib/draft'
+import { draftBestBefore, draftChanges, draftErrors, draftOf, newDraft, toNewItem } from '../../app/lib/draft'
 
 const draft = (changes: Partial<Draft> = {}): Draft => ({
   ...newDraft({ name: 'Steaks hachés', category: 'meat', compartmentId: 'c1', quantity: 0 }),
@@ -59,5 +59,19 @@ describe('toNewItem', () => {
       id: itemId, compartmentId: 'c1', name: 'Steaks', category: 'meat', frozenOn: '2026-12-24', bestBefore: '2027-03-24', bestBeforeManual: false, weight: 750,
     })
     expect(toNewItem(draft({ manualBestBefore: '2027-01-15' }))).toMatchObject({ bestBefore: '2027-01-15', bestBeforeManual: true, weight: null })
+  })
+})
+
+describe('draftOf', () => {
+  const item = { ...toNewItem(draft({ weight: '500' })), addedBy: 'Camille', quantity: 2, balance: 2, photoId: null }
+
+  it('n’envoie rien quand rien n’a changé', () => {
+    expect(draftChanges(draftOf(item), item)).toEqual({})
+    expect(draftChanges(draftOf({ ...item, bestBefore: '2027-01-15', bestBeforeManual: true }), { ...item, bestBefore: '2027-01-15', bestBeforeManual: true })).toEqual({})
+  })
+
+  it('n’envoie que ce qui a changé, date limite recalculée comprise', () => {
+    expect(draftChanges({ ...draftOf(item), quantity: 5, weight: '', category: 'vegetables' }, item))
+      .toEqual({ weight: null, category: 'vegetables', bestBefore: '2027-12-24' })
   })
 })
