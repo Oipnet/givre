@@ -10,6 +10,7 @@ use ApiPlatform\Metadata\Get;
 use ApiPlatform\Metadata\Link;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\QueryParameter;
 use App\ApiResource\NewCompartment;
 use App\State\CreateCompartmentProcessor;
 use App\State\DeleteCompartmentProcessor;
@@ -36,7 +37,10 @@ use Symfony\Component\Validator\Constraints as Assert;
         ),
         new Get(),
         new Patch(denormalizationContext: ['groups' => ['compartment:write', 'position:write']]),
-        new Delete(processor: DeleteCompartmentProcessor::class),
+        new Delete(
+            parameters: ['moveTo' => new QueryParameter(description: 'Emplacement où vont les articles', schema: ['type' => 'string', 'format' => 'uuid'])],
+            processor: DeleteCompartmentProcessor::class,
+        ),
     ],
     normalizationContext: ['groups' => ['compartment:read']],
 )]
