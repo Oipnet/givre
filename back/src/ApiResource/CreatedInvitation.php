@@ -8,7 +8,9 @@ use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\Link;
 use ApiPlatform\Metadata\Post;
 use App\Entity\Household;
+use App\Security\HouseholdOwnerVoter;
 use App\State\CreateInvitationProcessor;
+use App\State\ParentProvider;
 
 /**
  * Une invitation qui vient d'être créée. C'est la seule réponse qui contient son jeton.
@@ -17,8 +19,10 @@ use App\State\CreateInvitationProcessor;
     new Post(
         uriTemplate: '/households/{householdId}/invitations',
         uriVariables: ['householdId' => new Link(fromClass: Household::class)],
+        security: 'is_granted("'.HouseholdOwnerVoter::ATTRIBUTE.'", object)',
+        securityMessage: 'Seul le propriétaire du foyer peut inviter.',
         input: false,
-        read: false,
+        provider: ParentProvider::class,
         processor: CreateInvitationProcessor::class,
     ),
 ])]

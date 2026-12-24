@@ -9,7 +9,6 @@ use App\Entity\Member;
 use App\Entity\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
-use Symfony\Component\Uid\Uuid;
 
 /**
  * @extends ServiceEntityRepository<Member>
@@ -21,7 +20,7 @@ final class MemberRepository extends ServiceEntityRepository
         parent::__construct($registry, Member::class);
     }
 
-    public function findMembership(Household|Uuid $household, User $user): ?Member
+    public function findMembership(Household $household, User $user): ?Member
     {
         return $this->findOneBy(['household' => $household, 'user' => $user]);
     }

@@ -43,7 +43,7 @@ test('inviter un proche, qui crée son compte et rejoint le foyer, puis le retir
   const mailBrowser = await openAsGuest(browser, new URL(await readLink(guest.request, email), baseURL).href)
   await mailBrowser.getByRole('button', { name: 'Rejoindre le foyer' }).click()
   await expect(mailBrowser).toHaveURL('/')
-  await mailBrowser.goto('/foyer')
+  await mailBrowser.getByRole('link', { name: 'Notre foyer' }).click()
   await expect(mailBrowser.getByText('Membre (vous)')).toBeVisible()
   await expect(mailBrowser.getByRole('button', { name: 'Inviter par lien' })).toBeHidden()
 

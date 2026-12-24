@@ -31,12 +31,13 @@ function toucher() {
 <template>
   <div class="flex min-h-14 flex-wrap items-center gap-3">
     <span
-      v-if="pastille"
+      v-if="pastille && !demande"
       aria-hidden="true"
       class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-action text-lg font-semibold text-action-encre"
     >{{ initiale }}</span>
     <p
-      class="min-w-0 flex-1 wrap-break-word"
+      class="min-w-0 wrap-break-word"
+      :class="demande ? 'basis-full text-lg font-semibold' : 'flex-1'"
       :role="demande ? 'alert' : undefined"
     >
       <template v-if="demande">
@@ -52,7 +53,7 @@ function toucher() {
     </p>
     <div
       v-if="action"
-      class="flex gap-1.5"
+      class="ml-auto flex gap-1.5"
     >
       <button
         v-if="demande"
