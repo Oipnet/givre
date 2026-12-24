@@ -1,12 +1,15 @@
 <script setup lang="ts">
-/** Les tiroirs du congélateur choisi. Les articles arrivent avec la story #11. */
+import { deadline, stockByCompartment } from '~/lib/stock'
+
+/** Le congélateur choisi, comme si on ouvrait la porte : ses tiroirs et ce qu'ils contiennent. */
 definePageMeta({ middleware: 'household' })
 
 const { logout } = useAccount()
 const { household } = useHousehold()
-const { freezers, load } = useFreezers()
+const { freezers, load: loadFreezers } = useFreezers()
+const { items, load: loadItems } = useItems()
 
-const loading = useSubmission(load)
+const loading = useSubmission(() => Promise.all([loadFreezers(), loadItems()]))
 onMounted(() => household.value && loading.submit())
 
 const chosen = useState('chosen-freezer', () => '')
@@ -16,6 +19,13 @@ const tab = computed({
   set: (id) => {
     chosen.value = id
   },
+})
+
+// Tant que les articles ne sont pas chargés, aucun tiroir ne s'affiche : il paraîtrait vide.
+const drawers = computed(() => {
+  if (!items.value) return []
+  const stock = stockByCompartment(items.value)
+  return freezer.value?.compartments.map(({ id, name }) => ({ id, name, items: stock.get(id) })) ?? []
 })
 
 const leaving = useSubmission(logout)
@@ -48,11 +58,24 @@ const leaving = useSubmission(logout)
     />
     <UxErreur :texte="loading.errors.value.message" />
     <UxTiroir
-      v-for="compartment in freezer?.compartments"
-      :key="compartment.id"
-      :nom="compartment.name"
-      vide="Rien pour le moment."
-    />
+      v-for="drawer in drawers"
+      :key="drawer.id"
+      :nom="drawer.name"
+      vide="C’est vide."
+    >
+      <template
+        v-if="drawer.items"
+        #default
+      >
+        <UxLigneArticle
+          v-for="item in drawer.items"
+          :key="item.id"
+          :nom="item.name"
+          :quantite="item.quantity"
+          :echeance="deadline(item.bestBefore)"
+        />
+      </template>
+    </UxTiroir>
     <template v-if="freezers?.length === 0">
       <UxTexte>Votre foyer n’a pas de congélateur.</UxTexte>
       <UxBouton vers="/congelateurs">
