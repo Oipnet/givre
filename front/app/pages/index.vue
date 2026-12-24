@@ -68,9 +68,9 @@ function searchFromHeader() {
 }
 
 // Tant que les articles ne sont pas chargés, pas de réponse : « il n'y en a plus » serait faux.
-const result = computed(() => items.value && askStock(items.value, query.value, filter.value))
+const result = computed(() => items.value && askStock(items.value, query.value, filter.value, message.value?.itemId))
 const writing = computed(() => query.value.trim() !== '')
-const hasStock = computed(() => items.value?.some(({ quantity }) => quantity > 0) ?? false)
+const hasStock = computed(() => items.value?.some(({ id, quantity }) => quantity > 0 || id === message.value?.itemId) ?? false)
 const answer = computed(() => result.value && (writing.value || hasStock.value)
   ? result.value.answer
   : { titre: 'Ajouter', sousTitre: 'Écrivez un nom, ou reprenez un produit.' })
@@ -204,6 +204,7 @@ watch(searching, (open) => {
           :quantite="item.quantity"
           :echeance="deadline(item.bestBefore)"
           :lieu="placeName(freezers ?? [], item.compartmentId)"
+          @sortir="takeOut(item)"
         />
       </UxResultats>
       <UxPropositions
