@@ -1,6 +1,5 @@
 /**
- * Les articles du foyer courant, y compris ceux dont le stock est à zéro.
- * `undefined` tant qu'ils ne sont pas chargés.
+ * Les articles du foyer courant, y compris ceux dont le stock est à zéro. `undefined` tant qu'ils ne sont pas chargés.
  */
 export function useItems() {
   const { household } = useHousehold()

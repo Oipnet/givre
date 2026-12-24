@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { toItem } from '../../server/utils/item'
+import { toItem } from '../../server/utils/items'
 
 it('remplace l’adresse de l’emplacement par son identifiant', () => {
   const item = {

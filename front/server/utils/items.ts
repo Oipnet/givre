@@ -1,4 +1,4 @@
-/** Un article tel que Symfony l'envoie : l'emplacement y est une adresse, comme `/api/compartments/{id}`. */
+/** Article tel que Symfony le rend : l'emplacement y est une adresse (« /api/compartments/… »). */
 export type SymfonyItem = Omit<Item, 'compartmentId'> & { compartment: string }
 
 export function toItem({ compartment, ...item }: SymfonyItem): Item {
