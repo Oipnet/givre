@@ -9,6 +9,8 @@ namespace App\Security;
  */
 final readonly class OpaqueToken
 {
+    public const string PATTERN = '/\A[0-9a-f]{64}\z/';
+
     private function __construct(
         #[\SensitiveParameter]
         public string $value,

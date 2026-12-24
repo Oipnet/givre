@@ -32,7 +32,7 @@ final readonly class RegistrationProcessor implements ProcessorInterface
 
         // Calculée avant de chercher le compte, pour que le temps de réponse ne dise pas s'il existe.
         $passwordHash = null === $data->password ? null : $this->hasherFactory->getPasswordHasher(User::class)->hash($data->password);
-        $this->magicLinks->sendRegistrationLink($email, trim($data->firstName), $passwordHash);
+        $this->magicLinks->sendRegistrationLink($email, trim($data->firstName), $passwordHash, $data->invitation);
 
         return null;
     }
