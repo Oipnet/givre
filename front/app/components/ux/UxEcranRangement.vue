@@ -21,14 +21,13 @@ const emit = defineEmits<{ range: [] }>()
 const asked = computed(() => quantite > 1 ? `${quantite} ${nom}` : nom)
 
 const { household } = useHousehold()
-const { freezers, load: loadFreezers } = useFreezers()
-const { items, load: loadItems, add, move } = useItems()
+const { freezers } = useFreezers()
+const { items, load, add, move } = useItems()
 const { offer } = useUndo()
 
 const draft = ref<Draft>()
 const loading = useSubmission(async () => {
-  // Venu de l'accueil, tout est déjà là.
-  await Promise.all([freezers.value ?? loadFreezers(), items.value ?? loadItems()])
+  await load()
   draft.value = newDraft(describeProduct(nom, { items: items.value ?? [], freezers: freezers.value ?? [] }), quantite)
 })
 onMounted(() => household.value && loading.submit())
@@ -48,14 +47,9 @@ const saving = useSubmission(async () => {
   const freezer = freezers.value?.find(({ compartments }) => compartments.some(({ id }) => id === compartmentId))
   const compartment = freezer?.compartments.find(({ id }) => id === compartmentId)
   chosenFreezer.value = freezer?.id ?? ''
-  // Le produit est enregistré : une panne ici ne doit pas inviter à recommencer.
-  await loadItems().catch(() => {})
   // Un même produit déjà dans ce tiroir se cumule : le message dit le total.
   const total = lineOf(items.value ?? [], itemId)?.quantity ?? quantity
-  offer(`Rangé dans ${compartment?.name} : ${quantity} × ${name.trim()}${total > quantity ? `, ${total} en tout` : ''}`, async () => {
-    await move(itemId, 'correction', -quantity)
-    await loadItems()
-  })
+  offer(`Rangé dans ${compartment?.name} : ${quantity} × ${name.trim()}${total > quantity ? `, ${total} en tout` : ''}`, () => move(itemId, 'correction', -quantity))
   emit('range')
 })
 const failure = computed(() => saving.errors.value.message

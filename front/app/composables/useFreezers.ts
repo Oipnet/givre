@@ -1,43 +1,36 @@
 /**
  * Les congélateurs du foyer courant, dans l'ordre. `undefined` tant qu'ils ne sont pas chargés.
- * Chaque modification recharge la liste : elle montre aussi ce que les autres membres ont changé.
+ * Ils se lisent sans réseau, mais ne se modifient qu'avec.
  */
 export function useFreezers() {
-  const { household } = useHousehold()
-  const freezers = useState<Freezer[] | undefined>('freezers', () => undefined)
+  const { data } = useLocal()
+  const { sync, load } = useSync()
+  const freezers = computed(() => data.value.freezers)
 
-  const path = () => {
-    if (!household.value) throw new Error('Aucun foyer chargé.')
-    return `/api/households/${household.value.id}/freezers`
+  /**
+   * Envoie d'abord la file : le serveur doit connaître tous les articles d'un tiroir avant qu'il soit retiré.
+   * Synchronise ensuite : la liste montre aussi ce que les autres membres ont changé.
+   */
+  async function online<T>(action: () => Promise<T>): Promise<T> {
+    await sync()
+    const result = await action()
+    await sync()
+    return result
   }
 
-  async function load() {
-    freezers.value = await $fetch<Freezer[]>(path())
-  }
+  const add = (body: NewFreezer) => online(() => $fetch<Freezer>(`/api/households/${data.value.household?.id}/freezers`, { method: 'POST', body }))
 
-  async function add(body: NewFreezer) {
-    const freezer = await $fetch<Freezer>(path(), { method: 'POST', body })
-    await load()
-    return freezer
-  }
-
-  async function addCompartment(freezer: Freezer, name: string) {
-    await $fetch(`/api/freezers/${freezer.id}/compartments`, { method: 'POST', body: { name } })
-    await load()
-  }
+  const addCompartment = (freezer: Freezer, name: string) =>
+    online(() => $fetch(`/api/freezers/${freezer.id}/compartments`, { method: 'POST', body: { name } }))
 
   type Kind = 'freezers' | 'compartments'
 
-  async function change(kind: Kind, id: string, body: { name: string } | { position: number }) {
-    await $fetch(`/api/${kind}/${id}`, { method: 'PATCH', body })
-    await load()
-  }
+  const change = (kind: Kind, id: string, body: { name: string } | { position: number }) =>
+    online(() => $fetch(`/api/${kind}/${id}`, { method: 'PATCH', body }))
 
   /** `moveTo` : l'emplacement où vont les articles. Sans lui, le serveur répond 409 s'il en reste. */
-  async function remove(kind: Kind, id: string, moveTo?: string) {
-    await $fetch(`/api/${kind}/${id}`, { method: 'DELETE', query: { moveTo } })
-    await load()
-  }
+  const remove = (kind: Kind, id: string, moveTo?: string) =>
+    online(() => $fetch(`/api/${kind}/${id}`, { method: 'DELETE', query: { moveTo } }))
 
   return { freezers, load, add, addCompartment, change, remove }
 }

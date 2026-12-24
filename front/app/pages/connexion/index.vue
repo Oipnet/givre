@@ -1,8 +1,12 @@
 <script setup lang="ts">
+import { modifications } from '~/lib/local'
 import { afterLogin, readInvitation, withInvitation } from '~/lib/invitation'
 
 /** Présente si la personne vient du lien d'une invitation. */
 const invitation = readInvitation(useRoute().hash)
+
+const { signedIn } = useAccount()
+const { waiting } = useSync()
 
 const email = ref('')
 const password = ref('')
@@ -13,6 +17,7 @@ const { error: pasteError, open: openPasted } = usePastedLink()
 const { pending, errors, submit } = useSubmission(async () => {
   if (withPassword.value) {
     await $fetch('/api/auth/login', { method: 'POST', body: { email: email.value, password: password.value } })
+    await signedIn()
     await navigateTo(afterLogin(invitation), { replace: true })
   }
   else {
@@ -36,6 +41,9 @@ function toggleMethod() {
       />
     </template>
 
+    <UxTexte v-if="waiting">
+      {{ modifications(waiting) }} en attente sur cet appareil. Reconnectez-vous avec le même compte pour ne rien perdre.
+    </UxTexte>
     <UxLienEnvoye
       v-if="linkSent"
       :email="email"

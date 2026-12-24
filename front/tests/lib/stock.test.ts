@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyMovement, deadline, lineItems, lineOf, stockByCompartment, stockLines } from '../../app/lib/stock'
+import { deadline, lineItems, lineOf, stockByCompartment, stockLines } from '../../app/lib/stock'
 import type { Item } from '../../shared/types/item'
 
 describe('deadline', () => {
@@ -33,21 +33,6 @@ const item = (name: string, compartmentId: string, bestBefore: string, quantity 
   quantity,
   balance: quantity,
   photoId: null,
-})
-
-describe('applyMovement', () => {
-  const stock = [item('Steaks', 'haut', '2027-01-03', 2), item('Soupe', 'haut', '2027-01-03', 5)]
-  const steaks = (items: Item[]) => items.map(({ quantity, balance }) => [quantity, balance])[0]
-
-  it('ne change que l’article sorti', () => {
-    expect(applyMovement(stock, 'Steaks', -1).map(({ quantity }) => quantity)).toEqual([1, 5])
-  })
-
-  it('garde la somme exacte sous zéro, comme le serveur', () => {
-    const below = applyMovement(stock, 'Steaks', -3)
-    expect(steaks(below)).toEqual([0, -1])
-    expect(steaks(applyMovement(below, 'Steaks', 3))).toEqual([2, 2])
-  })
 })
 
 describe('stockByCompartment', () => {

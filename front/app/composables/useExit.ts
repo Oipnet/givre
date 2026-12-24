@@ -12,38 +12,27 @@ export function useExit() {
     if (!lot) return
     const { id } = lot
     const { name } = line
-    const sent = move(id, 'exit', -1)
-    let undone = false
+    const saved = move(id, 'exit', -1)
 
     const left = items.value && lineOf(items.value, id)?.quantity
     offer(left ? `${name} : il en reste ${left}` : `${name} : c’était le dernier`, async () => {
-      undone = true
-      const failed = sent.then(() => false, () => true)
-      try {
-        await move(id, 'correction', 1, undefined, sent)
-      }
-      catch (error) {
-        // Une sortie jamais enregistrée n'a pas besoin d'être annulée.
-        if (!await failed) throw error
-      }
+      await saved
+      await move(id, 'correction', 1)
     }, line)
-
-    try {
-      await sent
-    }
-    catch {
-      if (!undone) warn(`${name} : la sortie n’a pas été enregistrée. Réessayez.`)
-    }
+    await saved.catch(() => warn(`${name} : la sortie n’a pas été enregistrée. Réessayez.`))
   }
 
   /** Remet une unité dans un lot, par une correction. */
   async function putBack({ id, name, balance }: Item) {
     // Un stock négatif s'affiche à zéro : il faut d'abord le combler pour qu'une unité apparaisse.
     const quantity = 1 - Math.min(0, balance)
-    const sent = move(id, 'correction', quantity)
+    const saved = move(id, 'correction', quantity)
     const line = items.value && lineOf(items.value, id)
-    offer(`${name} : il y en a ${line?.quantity}`, () => move(id, 'correction', -quantity, undefined, sent), line)
-    await sent.catch(() => warn(`${name} : la correction n’a pas été enregistrée. Réessayez.`))
+    offer(`${name} : il y en a ${line?.quantity}`, async () => {
+      await saved
+      await move(id, 'correction', -quantity)
+    }, line)
+    await saved.catch(() => warn(`${name} : la correction n’a pas été enregistrée. Réessayez.`))
   }
 
   return { takeOut, putBack }

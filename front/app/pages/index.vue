@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { RouteLocationRaw } from 'vue-router'
 import { categoryNames } from '~/lib/categories'
+import { describeConnection, modifications } from '~/lib/local'
 import type { Filter } from '~/lib/search'
 import type { StockLine } from '~/lib/stock'
 import type { Suggestion } from '~/lib/suggestions'
@@ -19,10 +20,12 @@ definePageMeta({ middleware: 'household' })
 
 const { logout } = useAccount()
 const { household } = useHousehold()
-const { freezers, load: loadFreezers } = useFreezers()
-const { items, load: loadItems } = useItems()
+const { freezers } = useFreezers()
+const { items, load } = useItems()
+const { connection, waiting, sync } = useSync()
+const { data, store } = useLocal()
 
-const loading = useSubmission(() => Promise.all([loadFreezers(), loadItems()]))
+const loading = useSubmission(load)
 onMounted(() => household.value && loading.submit())
 
 const chosen = useState('chosen-freezer', () => '')
@@ -38,12 +41,6 @@ const { message, undo } = useUndo()
 const { takeOut } = useExit()
 const { ready: updateReady, apply: applyUpdate, dismiss: dismissUpdate } = useAppUpdate()
 
-/** Les sorties en cours d'envoi partent avant le rechargement. */
-async function update() {
-  await loadItems().catch(() => {})
-  await applyUpdate()
-}
-
 // Tant que les articles ne sont pas chargés, aucun tiroir ne s'affiche : il paraîtrait vide.
 const rooms = computed(() => {
   if (!items.value) return []
@@ -56,7 +53,16 @@ const rooms = computed(() => {
   }))
 })
 
-const leaving = useSubmission(logout)
+/** Se déconnecter efface les données de l'appareil : s'il reste des modifications à envoyer, la personne doit le savoir. */
+const leaveAnyway = ref(false)
+const leaving = useSubmission(async () => {
+  if (waiting.value && !leaveAnyway.value) {
+    await sync().catch(() => {})
+    leaveAnyway.value = waiting.value > 0
+    if (leaveAnyway.value) return
+  }
+  await logout()
+})
 
 const route = useRoute()
 const searching = computed(() => route.query.q !== undefined)
@@ -199,6 +205,7 @@ watch(searching, (open) => {
               @valider="writing && choose(asked.name)"
             />
           </template>
+          <UxEtatReseau :texte="describeConnection(connection, waiting)" />
           <UxSelonEcran sur="telephone">
             <UxOnglets
               v-if="freezers?.length"
@@ -216,6 +223,13 @@ watch(searching, (open) => {
       texte="Le service est momentanément indisponible."
     />
     <UxErreur :texte="loading.errors.value.message" />
+    <UxEncart
+      v-for="notice in data.notices"
+      :key="notice.id"
+      :texte="notice.message"
+      action="Compris"
+      @agir="store.dismiss(notice.id)"
+    />
     <template v-if="searching">
       <!-- Sur téléphone, la réponse est dans l'en-tête. -->
       <UxSelonEcran sur="ordinateur">
@@ -316,7 +330,17 @@ watch(searching, (open) => {
         </UxBouton>
       </template>
       <UxErreur :texte="leaving.errors.value.message" />
+      <UxEncart
+        v-if="leaveAnyway && waiting"
+        :texte="`${modifications(waiting)} en attente. Si vous vous déconnectez maintenant, tout ce qui n’est pas envoyé sera perdu.`"
+        action="Se déconnecter quand même"
+        refus="Rester"
+        :desactive="leaving.pending.value"
+        @agir="leaving.submit()"
+        @refuser="leaveAnyway = false"
+      />
       <UxBouton
+        v-else
         variante="discret"
         :desactive="leaving.pending.value"
         @click="leaving.submit()"
@@ -357,7 +381,7 @@ watch(searching, (open) => {
         v-if="updateReady && !message && !searching"
         texte="Une nouvelle version de Givre est prête."
         action="Mettre à jour"
-        @agir="update"
+        @agir="applyUpdate"
         @fermer="dismissUpdate"
       />
     </template>

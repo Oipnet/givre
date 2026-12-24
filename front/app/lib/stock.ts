@@ -25,15 +25,6 @@ export function deadline(bestBefore: string, now = today()): Deadline {
   return { etat: 'bon', texte: `Jusqu’à ${monthAndYear.format(Date.parse(bestBefore))}` }
 }
 
-/** Ajoute une quantité signée au stock d'un article, comme le fera le serveur en enregistrant le mouvement. */
-export function applyMovement(items: readonly Item[], itemId: string, quantity: number): Item[] {
-  return items.map((item) => {
-    if (item.id !== itemId) return item
-    const balance = item.balance + quantity
-    return { ...item, balance, quantity: Math.max(0, balance) }
-  })
-}
-
 /**
  * Un produit dans un tiroir : la ligne qu'on voit. Derrière elle, un lot (un article) par ajout, chacun avec ses dates.
  */

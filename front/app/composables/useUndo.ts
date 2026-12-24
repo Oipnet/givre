@@ -35,7 +35,7 @@ export function useUndo() {
       await current?.()
     }
     catch {
-      warn('L’annulation n’a pas été enregistrée. Vérifiez le réseau, puis le stock.')
+      warn('L’annulation n’a pas été enregistrée. Vérifiez le stock.')
     }
   }
 

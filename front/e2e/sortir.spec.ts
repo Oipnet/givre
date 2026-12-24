@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import type { SyncRequest, SyncResponse } from '../shared/types/sync'
 import { openWith, readItems } from './helpers'
 
 const takeOut = (page: Page, name: string) => page.getByRole('button', { name: `Sortir 1 ${name}` })
@@ -29,7 +30,8 @@ test('« Annuler » marche aussi avant la réponse du serveur', async ({ page })
   const slow = new Promise<void>((resolve) => {
     answer = resolve
   })
-  await page.route('/api/movements', async (route) => {
+  await page.waitForLoadState('networkidle')
+  await page.route('**/api/households/*/sync', async (route) => {
     await slow
     await route.continue()
   }, { times: 1 })
@@ -39,9 +41,7 @@ test('« Annuler » marche aussi avant la réponse du serveur', async ({ page })
   await undo(page).click()
   await expect(drawer(page)).toContainText(/3\s*Soupe/)
 
-  const corrected = page.waitForResponse(response => response.request().postDataJSON()?.type === 'correction')
   answer()
-  await corrected
   expect((await readItems(page))[0]!.balance).toBe(3)
 })
 
@@ -96,16 +96,30 @@ test('le message ne gêne pas un deuxième appui en bas de l’écran', async ({
   await expect(page.getByText('Pain : il en reste 3')).toBeVisible()
 })
 
-test('une sortie refusée revient à l’écran, avec un avis', async ({ page }) => {
-  await openWith(page, [{ name: 'Glace', quantity: 2 }])
-  await page.route('/api/movements', route => route.abort())
+test('une sortie refusée par le serveur revient à l’écran, avec un avis, et n’arrête pas la suivante', async ({ page }) => {
+  await openWith(page, [{ name: 'Glace', quantity: 2 }, { name: 'Soupe', quantity: 3 }])
+  const glace = (await readItems(page)).find(({ name }) => name === 'Glace')
+  await page.route('**/api/households/*/sync', async (route) => {
+    const request = route.request().postDataJSON() as SyncRequest
+    const refused = request.changes.filter(change => change.kind === 'movement' && change.movement.itemId === glace!.id)
+    const response = await route.fetch({ postData: { ...request, changes: request.changes.filter(change => !refused.includes(change)) } })
+    const json = await response.json() as SyncResponse
+    await route.fulfill({ json: { ...json, refused: refused.map(({ id }) => ({ id, message: 'Cette sortie est refusée.' })) } })
+  })
 
   await takeOut(page, 'Glace').click()
-  await expect(drawer(page)).toContainText(/1\s*Glace/)
-  await expect(page.getByText('Glace : la sortie n’a pas été enregistrée. Réessayez.')).toBeVisible()
-  await expect(drawer(page)).toContainText(/2\s*Glace/)
-  await expect(undo(page)).toBeHidden()
-  expect((await readItems(page))[0]!.balance).toBe(2)
+  await takeOut(page, 'Soupe').click()
+  const notice = page.getByRole('alert').filter({ hasText: 'Glace : Cette sortie est refusée.' })
+  await expect(notice).toBeVisible()
+  await expect(drawer(page)).toContainText(/2\s*Glace.*2\s*Soupe/)
+  expect((await readItems(page)).map(({ name, balance }) => [name, balance])).toEqual(expect.arrayContaining([['Glace', 2], ['Soupe', 2]]))
+
+  await notice.getByRole('button', { name: 'Compris' }).click()
+  await expect(notice).toBeHidden()
+  await page.reload()
+  await expect(drawer(page)).toContainText('Glace')
+  await expect(notice).toBeHidden()
+  await page.unrouteAll({ behavior: 'wait' })
 })
 
 test('« −1 » marche aussi dans la recherche, et la réponse suit', async ({ page }) => {

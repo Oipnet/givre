@@ -246,6 +246,20 @@ function deplacer(index: number, vers: number) {
     />
 
     <UxTexte niveau="section">
+      Hors ligne
+    </UxTexte>
+    <UxEtatReseau texte="Hors ligne, 2 modifications en attente" />
+    <UxEncart
+      texte="Steaks hachés : ce tiroir n’existe plus."
+      action="Compris"
+    />
+    <UxEncart
+      texte="2 modifications en attente. Si vous vous déconnectez maintenant, tout ce qui n’est pas envoyé sera perdu."
+      action="Se déconnecter quand même"
+      refus="Rester"
+    />
+
+    <UxTexte niveau="section">
       Fiche et historique
     </UxTexte>
     <UxFiche
