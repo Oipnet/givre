@@ -21,3 +21,17 @@ export interface Item {
   /** Somme exacte des mouvements, négative si les sorties dépassent les entrées. */
   balance: number
 }
+
+/** Article à créer, avec un identifiant choisi par l'appareil. Son stock vient ensuite d'un mouvement. */
+export type NewItem = Omit<Item, 'addedBy' | 'quantity' | 'balance'>
+
+export interface NewMovement {
+  id: string
+  itemId: string
+  type: 'entry' | 'exit' | 'correction'
+  /** Signée : négative pour une sortie. */
+  quantity: number
+  /** Date ISO 8601. */
+  occurredAt: string
+  device: string
+}

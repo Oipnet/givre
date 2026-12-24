@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { toItem } from '../../server/utils/items'
+import { fromItem, toItem } from '../../server/utils/items'
 
 it('remplace l’adresse de l’emplacement par son identifiant', () => {
   const item = {
@@ -17,4 +17,9 @@ it('remplace l’adresse de l’emplacement par son identifiant', () => {
 
   expect(toItem({ ...item, compartment: '/api/compartments/01a2a8e1-5c15-7045-ac0b-a2d5a4c991d8' }))
     .toEqual({ ...item, compartmentId: '01a2a8e1-5c15-7045-ac0b-a2d5a4c991d8' })
+})
+
+it('n’envoie que les champs présents', () => {
+  expect(fromItem({ name: 'Pain', compartmentId: 'c1' })).toEqual({ name: 'Pain', compartment: '/api/compartments/c1' })
+  expect(fromItem({ weight: null })).toEqual({ weight: null })
 })

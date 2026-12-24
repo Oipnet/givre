@@ -19,7 +19,7 @@ const householdName = ref('La maison')
 const nameError = ref('')
 const freezers = ref<(FreezerLayout & { name: string })[]>([])
 const otherName = ref('')
-const nameChoice = useTemplateRef<{ valider: () => boolean }>('nameChoice')
+const nameChoice = useTemplateRef<{ valider: () => void }>('nameChoice')
 
 const route = useRoute()
 // L'étape est dans l'adresse, pour le bouton « retour » du téléphone. Une page rechargée reprend au début.
@@ -46,7 +46,8 @@ function addFreezer(name: string) {
 
 function toCompartments() {
   // Un nom écrit mais pas encore ajouté compte aussi.
-  if (nameChoice.value?.valider() && freezers.value.length) goTo(3)
+  nameChoice.value?.valider()
+  if (freezers.value.length) goTo(3)
 }
 
 const { pending, errors, submit } = useSubmission(async () => {

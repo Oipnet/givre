@@ -43,6 +43,24 @@ test('l’assistant crée le foyer, ses congélateurs et leurs tiroirs', async (
   await expect(page).toHaveURL('/')
 })
 
+test('une même pièce peut avoir deux congélateurs', async ({ page }) => {
+  await signUp(page)
+  await page.getByRole('button', { name: 'Continuer' }).click()
+  await page.getByRole('button', { name: 'Cuisine', exact: true }).click()
+  await page.getByRole('button', { name: 'Cuisine 2', exact: true }).click()
+  await page.getByRole('button', { name: 'Continuer' }).click()
+  await page.getByRole('button', { name: 'Un de moins, Cuisine 2' }).click()
+  await page.getByRole('button', { name: 'Ouvrir Givre' }).click()
+  const tabs = page.getByRole('group', { name: 'Congélateurs' }).getByRole('button')
+  await expect(tabs).toHaveText(['Cuisine', 'Cuisine 2'])
+
+  await page.goto('/congelateurs')
+  await page.getByRole('button', { name: 'Autre nom' }).click()
+  await page.getByRole('textbox', { name: 'Nom du congélateur' }).fill('cuisine')
+  await page.getByRole('button', { name: 'Ajouter', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'cuisine 3' })).toBeVisible()
+})
+
 test('ajouter, renommer, ranger et retirer', async ({ page }) => {
   await signUp(page)
   await page.getByRole('button', { name: 'Continuer' }).click()
@@ -89,22 +107,21 @@ test('ajouter, renommer, ranger et retirer', async ({ page }) => {
 
 test('avant de retirer un tiroir ou un congélateur plein, choisir où vont ses articles', async ({ page, baseURL }) => {
   await signUp(page)
-  // L'écran d'ajout d'un article n'existe pas encore : tout passe par les routes du serveur Nuxt.
   const headers = { origin: new URL(baseURL!).origin }
   const { id } = await (await page.request.post('/api/households', {
     headers,
     data: { name: 'La maison', freezers: [{ name: 'Cuisine', compartments: ['Tiroir 1', 'Tiroir 2'] }, { name: 'Garage', compartments: ['Bac'] }] },
   })).json()
-  const [kitchen] = await (await page.request.get(`/api/households/${id}/freezers`)).json()
+  const [kitchen, garage] = await (await page.request.get(`/api/households/${id}/freezers`)).json()
 
-  // Le serveur Nuxt répond à la place de Symfony tant qu'aucune destination n'est choisie.
-  const removals: string[] = []
-  await page.route(/\/api\/(compartments|freezers)\/[^/]+$/, async (route) => {
-    const url = new URL(route.request().url())
-    removals.push(url.pathname + url.search)
-    if (route.request().method() !== 'DELETE' || url.search) return route.continue()
-    await route.fulfill({ status: 409, json: { statusCode: 409, message: 'Il reste 2 articles ici. Choisissez où les déplacer.' } })
-  })
+  for (const name of ['Pain', 'Soupe']) {
+    await page.goto(`/ajouter?nom=${name}`)
+    await page.getByRole('button', { name: 'Tiroir 2' }).click()
+    await page.getByRole('button', { name: 'Ranger' }).click()
+    await expect(page.getByText(`Rangé dans Tiroir 2 : 1 × ${name}`)).toBeVisible()
+  }
+  const places = async () => (await (await page.request.get(`/api/households/${id}/items`)).json())
+    .map((item: { compartmentId: string }) => item.compartmentId)
 
   await page.goto(`/congelateurs/${kitchen.id}`)
   await page.getByRole('button', { name: 'Tiroir 2', exact: true }).click()
@@ -116,7 +133,7 @@ test('avant de retirer un tiroir ou un congélateur plein, choisir où vont ses 
   await page.getByRole('button', { name: 'Cuisine, Tiroir 1' }).click()
   await expect(page.getByRole('button', { name: 'Tiroir 1', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Tiroir 2', exact: true })).toBeHidden()
-  expect(removals.at(-1)).toBe(`/api/compartments/${kitchen.compartments[1].id}?moveTo=${kitchen.compartments[0].id}`)
+  expect(await places()).toEqual(Array(2).fill(kitchen.compartments[0].id))
 
   await page.getByRole('button', { name: 'Retirer le congélateur' }).click()
   await page.getByRole('button', { name: 'Retirer', exact: true }).click()
@@ -124,4 +141,5 @@ test('avant de retirer un tiroir ou un congélateur plein, choisir où vont ses 
   await page.getByRole('button', { name: 'Garage, Bac' }).click()
   await expect(page).toHaveURL('/congelateurs')
   await expect(page.getByRole('link', { name: 'Cuisine' })).toBeHidden()
+  expect(await places()).toEqual(Array(2).fill(garage.compartments[0].id))
 })

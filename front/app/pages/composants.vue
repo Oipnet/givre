@@ -20,6 +20,11 @@ const prenom = ref('')
 const alerte = ref(true)
 const resume = ref(false)
 const recherche = ref('')
+const rayon = ref('Légumes')
+const propositions = [
+  { nom: 'Haricots verts', detail: 'Légumes, Garage, Tiroir 1 (haut). Il en reste 2.' },
+  { nom: 'Haricots rouges', detail: 'Légumes, Garage, Tiroir 1 (haut)' },
+]
 const message = ref<{ texte: string } | null>(null)
 
 function sortirSteak() {
@@ -158,6 +163,17 @@ function deplacer(index: number, vers: number) {
         desactive
       />
     </UxFormulaire>
+    <UxChoix
+      v-model="rayon"
+      libelle="Catégorie"
+      :options="categories.slice(2)"
+    />
+    <UxChoix
+      model-value=""
+      libelle="Emplacement"
+      :options="[{ valeur: 'haut', libelle: 'Tiroir 1 (haut)' }]"
+      erreur="Choisissez un tiroir."
+    />
     <UxCarte
       titre="Haricots verts"
       sous-titre="Légumes"
@@ -188,6 +204,19 @@ function deplacer(index: number, vers: number) {
         desactive
       />
     </UxPile>
+
+    <UxTexte niveau="section">
+      Recherche
+    </UxTexte>
+    <UxEnteteRecherche
+      titre="Ajouter"
+      sous-titre="Écrivez un nom, ou reprenez un produit."
+    />
+    <UxPropositions
+      libelle="Produits à ajouter"
+      :propositions="propositions"
+      @choisir="nom => recherche = nom"
+    />
 
     <UxTexte niveau="section">
       Congélateurs
@@ -310,7 +339,11 @@ function deplacer(index: number, vers: number) {
       />
     </template>
     <template #pied>
-      <UxBarreAction v-model="recherche" />
+      <UxBarreAction
+        v-model="recherche"
+        scan
+        dictee
+      />
     </template>
   </UxEcran>
 </template>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compartmentNames, defaultLayout, describeCompartments, nextCompartmentName, sameName } from '../../app/lib/freezers'
+import { compartmentNames, defaultLayout, describeCompartments, freeName, NAME_MAX_LENGTH, nextCompartmentName, sameName } from '../../app/lib/freezers'
 
 describe('compartmentNames', () => {
   it('précise le haut et le bas', () => {
@@ -35,6 +35,24 @@ describe('describeCompartments', () => {
   it('accorde le nombre', () => {
     expect(describeCompartments(['Tiroir'])).toBe('1 tiroir')
     expect(describeCompartments(['Étagère 1', 'Étagère 2'])).toBe('2 étagères')
+  })
+})
+
+describe('freeName', () => {
+  it.each([
+    ['Cuisine', [], 'Cuisine'],
+    [' Cuisine ', ['Garage'], 'Cuisine'],
+    ['Cuisine', ['Cuisine'], 'Cuisine 2'],
+    ['cuisine', ['Cuisine', 'Cuisine 2'], 'cuisine 3'],
+    ['Cuisine 2', ['Cuisine 2'], 'Cuisine 3'],
+    ['Cuisine', ['Cuisine 2'], 'Cuisine'],
+  ])('%j avec %j déjà pris donne %s', (name, taken, expected) => {
+    expect(freeName(name, taken)).toBe(expected)
+  })
+
+  it('reste dans la longueur permise', () => {
+    const longest = 'a'.repeat(NAME_MAX_LENGTH)
+    expect(freeName(longest, [longest])).toBe(`${'a'.repeat(NAME_MAX_LENGTH - 2)} 2`)
   })
 })
 
