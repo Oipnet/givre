@@ -5,12 +5,13 @@ import type { Filter } from '~/lib/search'
 import type { StockLine } from '~/lib/stock'
 import type { Suggestion } from '~/lib/suggestions'
 import { askStock, availableFilters, filterNames, isFilter } from '~/lib/search'
-import { deadline, stockByCompartment } from '~/lib/stock'
+import { deadline, lineOf, stockByCompartment } from '~/lib/stock'
 import { placeName, readQuantity, suggestProducts, writtenProduct } from '~/lib/suggestions'
 
 /**
  * Les congélateurs, comme si on ouvrait la porte : leurs tiroirs et ce qu'ils contiennent.
  * Sur téléphone, celui de l'onglet choisi ; sur grand écran, tous côte à côte.
+ * Sur grand écran, la fiche (`/?produit=…`) et le rangement (`/?nom=…`) s'ouvrent dans un volet, à côté du stock.
  * La recherche (`/?q=…`) n'est pas une autre page :
  * le champ du bas reste en place, sinon le clavier de l'iPhone se fermerait à l'ouverture.
  */
@@ -105,17 +106,47 @@ function describe({ category, compartmentId, quantity }: Suggestion) {
 
 const propositions = computed(() => suggestions.value.map(suggestion => ({ nom: suggestion.name, detail: describe(suggestion) })))
 
-/** Le retour retrouve la recherche telle quelle. */
-async function leaveFor(page: RouteLocationRaw) {
+const searchState = () => searching.value
+  ? { q: query.value, filtre: filter.value === 'all' ? undefined : filter.value }
+  : {}
+
+const wide = useWideScreen()
+/** Ce que montre le volet : la fiche d'un produit, ou un produit à ranger. */
+const sheet = computed(() => ({
+  product: String(route.query.produit ?? ''),
+  name: String(route.query.nom ?? ''),
+  quantity: Number(route.query.quantite) || undefined,
+}))
+const sheetOpen = computed(() => sheet.value.product !== '' || sheet.value.name !== '')
+const closeSheet = () => navigateTo({ query: searchState() }, { replace: true })
+
+const pageOf = ({ product, name, quantity }: typeof sheet.value): RouteLocationRaw => product
+  ? `/produits/${product}`
+  : { path: '/ajouter', query: { nom: name, quantite: quantity } }
+
+async function show(next: Partial<typeof sheet.value>) {
   await opening
-  if (searching.value) await navigateTo({ query: { q: query.value, filtre: filter.value === 'all' ? undefined : filter.value } }, { replace: true })
-  await navigateTo(page)
+  const { product = '', name = '', quantity } = next
+  if (wide.value) {
+    // Passer d'un produit à l'autre n'allonge pas l'historique : le retour ferme le volet.
+    const query = { ...searchState(), produit: product || undefined, nom: name || undefined, quantite: quantity }
+    return navigateTo({ query }, { replace: sheetOpen.value })
+  }
+  // Le retour retrouve la recherche telle quelle.
+  if (searching.value) await navigateTo({ query: searchState() }, { replace: true })
+  await navigateTo(pageOf({ product, name, quantity }))
 }
 
-const choose = (nom: string) => leaveFor({ path: '/ajouter', query: { nom, quantite: asked.value.quantity } })
+// Fenêtre rétrécie, ou adresse ouverte sur un téléphone : pas de place pour le volet, la page le remplace.
+watchEffect(() => {
+  if (!wide.value && sheetOpen.value) navigateTo(pageOf(sheet.value), { replace: true })
+})
+
+const choose = (name: string) => show({ name, quantity: asked.value.quantity })
 
 /** Une ligne à zéro, gardée le temps d'annuler, ne s'ouvre pas. */
-const open = ({ lots: [lot] }: StockLine) => lot && leaveFor(`/produits/${lot.id}`)
+const open = ({ lots: [lot] }: StockLine) => lot && show({ product: lot.id })
+const openLine = computed(() => wide.value ? lineOf(items.value ?? [], sheet.value.product)?.id : undefined)
 
 // Le message couvrirait les propositions les plus proches du pouce.
 watch(searching, (open) => {
@@ -226,6 +257,7 @@ watch(searching, (open) => {
           :quantite="item.quantity"
           :echeance="deadline(item.bestBefore)"
           :lieu="placeName(freezers ?? [], item.compartmentId)"
+          :ouverte="item.id === openLine"
           @ouvrir="open(item)"
           @sortir="takeOut(item)"
         />
@@ -262,6 +294,7 @@ watch(searching, (open) => {
                 :nom="item.name"
                 :quantite="item.quantity"
                 :echeance="deadline(item.bestBefore)"
+                :ouverte="item.id === openLine"
                 @ouvrir="open(item)"
                 @sortir="takeOut(item)"
               />
@@ -285,6 +318,28 @@ watch(searching, (open) => {
       </UxBouton>
     </template>
 
+    <template
+      v-if="wide && sheetOpen"
+      #volet
+    >
+      <UxVolet
+        :key="sheet.product || sheet.name"
+        :libelle="sheet.product ? 'Fiche du produit' : 'Produit à ranger'"
+        @fermer="closeSheet"
+      >
+        <UxEcranProduit
+          v-if="sheet.product"
+          :id="sheet.product"
+          @fini="closeSheet"
+        />
+        <UxEcranRangement
+          v-else
+          :nom="sheet.name"
+          :quantite="sheet.quantity"
+          @range="closeSearch"
+        />
+      </UxVolet>
+    </template>
     <template #message>
       <UxAnnulation
         v-model="message"

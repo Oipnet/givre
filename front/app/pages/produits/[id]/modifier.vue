@@ -7,7 +7,7 @@ import { draftErrors, draftOf, MAX_QUANTITY } from '~/lib/draft'
 definePageMeta({ middleware: 'household' })
 
 const id = String(useRoute().params.id)
-const card = `/produits/${id}`
+const card = useSheetAddress(id)
 const { household } = useHousehold()
 const { freezers } = useFreezers()
 const { update, load: loadItems } = useItems()
@@ -34,7 +34,8 @@ const saving = useSubmission(async () => {
   await update(draft.value, original)
   // Le lot est enregistré : une panne ici ne doit pas inviter à recommencer.
   await loadItems().catch(() => {})
-  if (String(router.options.history.state.back ?? '').startsWith('/produits/')) router.back()
+  const from = String(router.options.history.state.back ?? '')
+  if (from === card || from.startsWith('/produits/')) router.back()
   else await navigateTo(card, { replace: true })
 })
 const failure = computed(() => saving.errors.value.message
