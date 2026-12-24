@@ -2,7 +2,7 @@
 /**
  * Cadre d'un écran. Emplacements :
  * - `entete` : un UxEntete ;
- * - `message` : un UxAnnulation, affiché au-dessus du pied ;
+ * - `message` : un UxAnnulation, affiché au-dessus du pied. Il décide lui-même quand il reçoit les appuis ;
  * - `pied` : l'action principale ou un UxBarreAction, toujours visible en bas.
  */
 defineSlots<{
@@ -23,7 +23,7 @@ defineSlots<{
       <slot />
     </main>
     <div class="sticky bottom-0 z-10">
-      <div class="absolute inset-x-3 bottom-full mb-2">
+      <div class="pointer-events-none absolute inset-x-3 bottom-full mb-2">
         <slot name="message" />
       </div>
       <div

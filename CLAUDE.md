@@ -52,7 +52,7 @@ Une page qui montre un foyer porte `middleware: 'household'` : sans foyer, l'ass
 L'ajout passe par la recherche de l'accueil (`/?q=…`), puis par `/ajouter?nom=…`. La recherche reste dans `pages/index.vue` : changer de page fermerait le clavier de l'iPhone. `app/lib/suggestions.ts` devine la catégorie et l'emplacement, `app/lib/draft.ts` décrit le produit en cours d'ajout.
 La même recherche répond à « est-ce qu'on en a ? » : `app/lib/search.ts` choisit les articles, les filtres et la phrase de réponse. Un filtre qui cache le produit cherché ne doit jamais faire répondre « non ».
 
-`useItems()` donne les articles, y compris ceux à zéro, et change le stock (`add()`, `move()`). `useUndo()` propose « Annuler » sur l'accueil après une action.
+`useItems()` donne les articles, y compris ceux à zéro, et change le stock (`add()`, `move()`). `useUndo()` propose « Annuler » sur l'accueil après une action, et `useExit()` sort une unité (« −1 »). `move()` change le stock à l'écran avant la réponse du serveur, et le remet en cas d'échec ; `load()` attend les mouvements en cours.
 
 Une page charge ses données par un composable (`app/composables/`). Les types échangés entre `server/` et `app/` sont dans `shared/types/`.
 

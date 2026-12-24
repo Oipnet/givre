@@ -27,10 +27,22 @@ export function deadline(bestBefore: string, now = today()): Deadline {
 export const byDeadline = (a: Item, b: Item) =>
   a.bestBefore.localeCompare(b.bestBefore) || a.name.localeCompare(b.name, 'fr')
 
-/** Les articles en stock, rangés par identifiant d'emplacement. Dans chacun, le plus urgent est en premier. */
-export function stockByCompartment(items: readonly Item[]): Map<string, Item[]> {
+/** Ajoute une quantité signée au stock d'un article, comme le fera le serveur en enregistrant le mouvement. */
+export function applyMovement(items: readonly Item[], itemId: string, quantity: number): Item[] {
+  return items.map((item) => {
+    if (item.id !== itemId) return item
+    const balance = item.balance + quantity
+    return { ...item, balance, quantity: Math.max(0, balance) }
+  })
+}
+
+/**
+ * Les articles en stock, rangés par identifiant d'emplacement. Dans chacun, le plus urgent est en premier.
+ * L'article `keptId` reste à sa place même à zéro.
+ */
+export function stockByCompartment(items: readonly Item[], keptId?: string): Map<string, Item[]> {
   const inStock = items
-    .filter(({ quantity }) => quantity > 0)
+    .filter(({ id, quantity }) => quantity > 0 || id === keptId)
     .sort(byDeadline)
 
   // Map.groupBy ferait pareil, mais il manque avant iOS 17.4.
