@@ -15,7 +15,7 @@ navigateur ──> Caddy (service app, HTTPS) ──> serveur Nuxt (service fron
 
 ## Commandes
 
-Tout tourne dans Docker : `docker compose up --build`, puis <http://localhost:8080>. L'API et sa documentation sont sur <http://localhost:8081/api/docs>.
+Tout tourne dans Docker : `docker compose up --build`, puis <http://localhost:8080>. L'API et sa documentation sont sur <http://localhost:8081/api/docs>. Les emails envoyés arrivent dans Mailpit, sur <http://localhost:8025>.
 Au démarrage, `app` installe les dépendances Composer et passe les migrations ; `front` installe les dépendances pnpm.
 
 | Contrôle | Commande |
@@ -31,7 +31,7 @@ Au démarrage, `app` installe les dépendances Composer et passe les migrations 
 | Types | `docker compose exec front pnpm typecheck` |
 | Playwright | `cd front && pnpm install && pnpm exec playwright install chromium && pnpm e2e` |
 
-Playwright tourne sur la machine, pas dans un conteneur, et vise l'application déjà démarrée. `BASE_URL` change l'adresse visée, `CHROMIUM_PATH` le navigateur utilisé.
+Playwright tourne sur la machine, pas dans un conteneur, et vise l'application déjà démarrée. `BASE_URL` change l'adresse visée, `CHROMIUM_PATH` le navigateur utilisé, `MAILPIT_URL` la boîte où lire les emails.
 
 Migration après un changement d'entité : `docker compose exec app php bin/console doctrine:migrations:diff`, puis `doctrine:migrations:migrate`.
 
@@ -41,19 +41,30 @@ L'intégration continue (`.github/workflows/ci.yml`) lance ces contrôles à cha
 
 1. **Les pages n'assemblent que des composants UX.** Dans `app/pages/`, seulement des composants `Ux*` de `app/components/ux/` : pas de balise HTML, pas de `class` ni de `style`, pas de bloc `<style>`. `<template>` est permis. La règle ESLint `givre/pages-ux` (`front/eslint/pages-ux.ts`) le vérifie. S'il manque un composant, le créer dans `components/ux/` et l'ajouter à la page de démonstration `/composants`, qui les montre tous.
 2. **Tailwind pour la mise en forme, un minimum de CSS écrit à la main.** `app/assets/css/main.css` contient le thème, clair et sombre, et rien d'autre tant que Tailwind suffit. Utiliser les couleurs du thème (`bg-fond`, `text-encre`, `bg-action`…), jamais une couleur en dur.
-3. **Le navigateur n'appelle jamais Symfony.** Il appelle une route de `server/api/`, qui appelle Symfony avec `symfony()` (`server/utils/symfony.ts`). L'adresse de Symfony est dans `runtimeConfig` (`NUXT_SYMFONY_URL`), hors de `public`. Le port de l'API n'est pas publié en production.
+3. **Le navigateur n'appelle jamais Symfony.** Il appelle une route de `server/api/`, qui appelle Symfony avec `symfony()` (`server/utils/symfony.ts`), au nom de la personne connectée. `symfonyPublic()` ne sert qu'à l'inscription et à la connexion. L'adresse de Symfony est dans `runtimeConfig` (`NUXT_SYMFONY_URL`), hors de `public`. Le port de l'API n'est pas publié en production.
 4. **La logique de synchronisation et le parseur de dictée ne dépendent pas de Vue.** Ils vont dans `app/lib/`, où ESLint refuse les imports de Vue et de Nuxt. Les tests sont dans `tests/`.
+
+Une page exige une connexion, sauf si elle est dans la liste de `app/middleware/account.global.ts`. Un formulaire utilise `useSubmission()`, qui range les erreurs de Symfony par champ.
 
 Une page charge ses données par un composable (`app/composables/`). Les types échangés entre `server/` et `app/` sont dans `shared/types/`.
 
 ## Règles du back
 
 - Tout est fermé par défaut : une route publique se déclare dans `access_control` (`config/packages/security.yaml`).
+- **Toute donnée d'un foyer est une entité qui implémente `HouseholdOwned`.** `HouseholdExtension` limite alors chaque lecture, modification et suppression aux foyers de la personne connectée ; le reste répond 404. Ce filtre ne couvre pas une requête Doctrine écrite à la main dans un provider ou un processor : la limiter soi-même.
+- `HouseholdIsolationTest` parcourt toutes les opérations de l'API et échoue tant qu'une nouvelle ressource n'a pas d'exemple dans `createHouseholdData()`, ou une création de corps dans `creations()`.
 - Les ressources de l'API sont dans `src/ApiResource/` ou `src/Entity/`, leurs providers et processors dans `src/State/`.
 - L'API parle JSON ; les erreurs suivent `application/problem+json`, et leur `detail` peut être montré à l'utilisateur : l'écrire en français.
 - Les tests de l'API étendent `App\Tests\ApiTestCase` et utilisent `createApiClient()`. Chaque test est annulé en base par une transaction.
 - `back/AGENTS.md` vient de la recette Symfony. Il reste utile pour les conventions de Symfony 8.2, sauf les commandes `symfony …`, remplacées ici par `docker compose exec app`, et la langue, fixée ci-dessous.
 - `config/reference.php` et `config/schema.json` sont générés : ne pas les modifier à la main.
+
+## Comptes et sessions
+
+- Symfony donne un JWT de 15 minutes et un jeton de renouvellement de 180 jours, prolongé à chaque usage et révoqué à la déconnexion. Le serveur Nuxt les garde dans des cookies `httpOnly` et renouvelle le JWT tout seul.
+- Le jeton de renouvellement ne change pas à chaque usage : une réponse perdue déconnecterait l'appareil.
+- L'inscription et la demande de lien répondent toujours pareil, et un email part dans tous les cas : seul cet email dit si un compte existe. Garder cette règle dans tout nouveau message d'erreur.
+- `server/middleware/same-origin.ts` refuse une modification demandée par un autre site.
 
 ## Langue et noms
 

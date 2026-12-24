@@ -21,6 +21,7 @@
   "dependencies": {
     "@fontsource-variable/lexend": "^5.3.1",
     "@tailwindcss/vite": "^4.3.5",
+    "h3": "^1.15.11",
     "nuxt": "^4.7.1",
     "ofetch": "^1.5.1",
     "tailwindcss": "^4.3.5",

@@ -181,6 +181,16 @@ function sortirSteak() {
     </UxPile>
 
     <UxTexte niveau="section">
+      Connexion
+    </UxTexte>
+    <UxCouverture
+      titre="Givre"
+      sous-titre="Sachez ce qu’il reste sans ouvrir la porte."
+    />
+    <UxLienEnvoye email="camille@example.com" />
+    <UxErreur texte="Email ou mot de passe incorrect." />
+
+    <UxTexte niveau="section">
       Textes
     </UxTexte>
     <UxTexte>Un texte courant.</UxTexte>

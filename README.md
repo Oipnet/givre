@@ -15,6 +15,7 @@ docker compose up --build
 Le premier démarrage installe les dépendances et prend quelques minutes.
 
 - Application : <http://localhost:8080>
+- Emails envoyés par l'appli, dont les liens de connexion : <http://localhost:8025>
 - Documentation de l'API : <http://localhost:8081/api/docs>
 
 Les commandes de contrôle et les conventions sont dans [CLAUDE.md](CLAUDE.md).
@@ -24,9 +25,11 @@ Les commandes de contrôle et les conventions sont dans [CLAUDE.md](CLAUDE.md).
 Sur un serveur avec Docker, dont le nom de domaine pointe vers lui et dont les ports 80 et 443 sont libres :
 
 ```sh
-cp .env.prod.example .env.prod   # puis remplir les trois valeurs
+cp .env.prod.example .env.prod   # puis remplir les valeurs
 docker compose --env-file .env.prod -f compose.yaml -f compose.prod.yaml up -d --build --wait
 ```
+
+Il faut un service d'envoi d'emails (SMTP) : l'inscription et les liens de connexion en dépendent.
 
 Caddy obtient et renouvelle le certificat HTTPS. Les migrations passent au démarrage de `app`.
 

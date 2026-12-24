@@ -3,6 +3,10 @@
 framework:
     secret: '%env(APP_SECRET)%'
 
+    # Le serveur Nuxt transmet l'adresse du navigateur, utile pour limiter les essais de connexion.
+    trusted_proxies: private_ranges
+    trusted_headers: [x-forwarded-for]
+
     # Note that the session will be started ONLY if you read or write from it.
     session:
         isolate_attributes: true
