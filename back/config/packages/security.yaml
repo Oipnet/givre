@@ -3,9 +3,9 @@ security:
     password_hashers:
         Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface: 'auto'
 
-    # Provisoire : la story #3 (comptes) branche ici le fournisseur d'utilisateurs et le JWT.
     providers:
-        users_in_memory: { memory: null }
+        users:
+            entity: { class: App\Entity\User, property: id }
 
     firewalls:
         dev:
@@ -13,11 +13,16 @@ security:
             security: false
         main:
             stateless: true
-            provider: users_in_memory
+            provider: users
+            entry_point: App\Security\AuthenticationRequired
+            access_token:
+                token_handler: App\Security\AccessTokenManager
+                failure_handler: App\Security\AuthenticationRequired
 
     # Seule la première règle qui correspond s'applique.
     # Tout est fermé par défaut : une route publique doit être déclarée ici.
     access_control:
         - { path: ^/api/health$, roles: PUBLIC_ACCESS }
         - { path: ^/api/docs, roles: PUBLIC_ACCESS }
+        - { path: ^/api/auth/, roles: PUBLIC_ACCESS }
         - { path: ^/, roles: ROLE_USER }
