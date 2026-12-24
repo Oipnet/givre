@@ -1,5 +1,14 @@
 @import "tailwindcss";
 
+/* Grand écran, dans un UxEcran en deux moitiés. */
+@custom-variant moities {
+  @media (width >= 64rem) {
+    [data-moities] & {
+      @slot;
+    }
+  }
+}
+
 @theme {
   --font-sans: "Lexend Variable", system-ui, sans-serif;
   --color-fond: #ffffff;

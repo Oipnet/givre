@@ -25,7 +25,7 @@ const { pending, errors, submit } = useSubmission(async () => {
 </script>
 
 <template>
-  <UxEcran>
+  <UxEcran disposition="moities">
     <template #entete>
       <UxEntete
         titre="Créer un compte"

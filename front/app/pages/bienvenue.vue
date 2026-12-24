@@ -67,7 +67,10 @@ const logoutSubmission = useSubmission(logout)
 </script>
 
 <template>
-  <UxEcran v-if="step === 1">
+  <UxEcran
+    v-if="step === 1"
+    disposition="moities"
+  >
     <template #entete>
       <UxEntete
         :titre="account ? `Bonjour ${account.firstName}` : 'Bienvenue'"
@@ -108,7 +111,10 @@ const logoutSubmission = useSubmission(logout)
     </template>
   </UxEcran>
 
-  <UxEcran v-else-if="step === 2">
+  <UxEcran
+    v-else-if="step === 2"
+    disposition="moities"
+  >
     <template #entete>
       <UxEntete
         titre="Où sont vos congélateurs&nbsp;?"
@@ -161,7 +167,10 @@ const logoutSubmission = useSubmission(logout)
     </template>
   </UxEcran>
 
-  <UxEcran v-else>
+  <UxEcran
+    v-else
+    disposition="moities"
+  >
     <template #entete>
       <UxEntete
         titre="Combien de tiroirs&nbsp;?"

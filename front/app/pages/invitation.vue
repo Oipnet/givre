@@ -30,7 +30,7 @@ watch(() => route.fullPath, () => {
 </script>
 
 <template>
-  <UxEcran>
+  <UxEcran disposition="moities">
     <template #entete>
       <UxEntete titre="Invitation" />
     </template>

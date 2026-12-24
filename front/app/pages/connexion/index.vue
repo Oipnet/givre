@@ -27,7 +27,7 @@ function toggleMethod() {
 </script>
 
 <template>
-  <UxEcran>
+  <UxEcran disposition="moities">
     <template #entete>
       <UxCouverture
         titre="Givre"

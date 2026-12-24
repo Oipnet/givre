@@ -1,6 +1,8 @@
 <script setup lang="ts">
-/** Barre du bas : scanner, écrire, dicter. Se place dans l'emplacement `pied` de UxEcran. */
-defineProps<{
+/** Scanner, écrire, dicter. Se place dans l'emplacement `pied` de UxEcran, ou `recherche` de UxEntete. */
+const { entete } = defineProps<{
+  /** Posée sur l'en-tête bleu : la touche « / » y place le curseur. */
+  entete?: boolean
   /** Affiche le bouton « Scanner un code-barres ». */
   scan?: boolean
   /** Affiche le bouton « Dicter ». */
@@ -11,6 +13,22 @@ const texte = defineModel<string>({ default: '' })
 
 /** `ecrire` : le champ est touché ou rempli. `valider` : touche Entrée. */
 const emit = defineEmits<{ scanner: [], ecrire: [], valider: [], dicter: [] }>()
+
+const champ = useTemplateRef<HTMLInputElement>('champ')
+
+function raccourci(event: KeyboardEvent) {
+  if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return
+  if ((event.target as Element).closest?.('input, textarea, select, [contenteditable]')) return
+  // Sur téléphone, la barre de l'en-tête existe mais ne se voit pas.
+  if (!champ.value?.checkVisibility()) return
+  event.preventDefault()
+  champ.value.focus()
+}
+
+if (entete) {
+  onMounted(() => window.addEventListener('keydown', raccourci))
+  onUnmounted(() => window.removeEventListener('keydown', raccourci))
+}
 </script>
 
 <template>
@@ -22,20 +40,29 @@ const emit = defineEmits<{ scanner: [], ecrire: [], valider: [], dicter: [] }>()
       taille="grande"
       @click="emit('scanner')"
     />
-    <input
-      v-model="texte"
-      type="text"
-      enterkeyhint="search"
-      autocomplete="off"
-      aria-label="Chercher ou ajouter"
-      placeholder="Chercher, ajouter"
-      class="h-16 min-w-0 flex-1 rounded-2xl border-2 border-trait bg-fond px-3.5 text-lg font-medium text-encre placeholder:text-discret"
-      :class="UX_FOCUS"
-      @focus="emit('ecrire')"
-      @click="emit('ecrire')"
-      @input="emit('ecrire')"
-      @keydown.enter="emit('valider')"
-    >
+    <div class="relative min-w-0 flex-1">
+      <input
+        ref="champ"
+        v-model="texte"
+        type="text"
+        enterkeyhint="search"
+        autocomplete="off"
+        aria-label="Chercher ou ajouter"
+        placeholder="Chercher, ajouter"
+        class="h-16 w-full rounded-2xl border-2 border-trait bg-fond px-3.5 text-lg font-medium text-encre placeholder:text-discret"
+        :class="entete ? UX_FOCUS_ENTETE : UX_FOCUS"
+        :aria-keyshortcuts="entete ? '/' : undefined"
+        @focus="emit('ecrire')"
+        @click="emit('ecrire')"
+        @input="emit('ecrire')"
+        @keydown.enter="emit('valider')"
+      >
+      <kbd
+        v-if="entete && !texte"
+        aria-hidden="true"
+        class="pointer-events-none absolute inset-y-0 right-3.5 my-auto h-fit rounded-lg border-2 border-trait px-2.5 py-0.5 font-sans font-medium text-discret"
+      >/</kbd>
+    </div>
     <UxBoutonIcone
       v-if="dictee"
       icone="micro"

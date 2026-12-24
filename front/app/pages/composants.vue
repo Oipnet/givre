@@ -307,6 +307,32 @@ function deplacer(index: number, vers: number) {
     </UxPile>
 
     <UxTexte niveau="section">
+      Grand écran
+    </UxTexte>
+    <UxColonnes>
+      <UxCarte titre="Côte à côte sur grand écran" />
+      <UxCarte titre="L’un sous l’autre sur téléphone" />
+    </UxColonnes>
+    <UxSelonEcran sur="telephone">
+      <UxTexte>Ce texte ne se voit que sur téléphone.</UxTexte>
+    </UxSelonEcran>
+    <UxSelonEcran sur="ordinateur">
+      <UxTexte>Ce texte ne se voit que sur grand écran.</UxTexte>
+    </UxSelonEcran>
+    <UxColonnes>
+      <UxCongelateur
+        nom="Garage"
+        choisi
+      >
+        <UxTiroir nom="Étagère" />
+      </UxCongelateur>
+      <UxCongelateur nom="Cave, visible sur grand écran">
+        <UxTiroir nom="Étagère" />
+      </UxCongelateur>
+    </UxColonnes>
+    <UxDessinCongelateur />
+
+    <UxTexte niveau="section">
       Icônes
     </UxTexte>
     <UxPile sens="ligne">
