@@ -2,6 +2,8 @@
 doctrine:
     dbal:
         url: '%env(resolve:DATABASE_URL)%'
+        # Séquence sans entité (App\Doctrine\RevisionLog) : sans ce filtre, doctrine:migrations:diff la supprimerait.
+        schema_filter: '~^(?!revision_seq$)~'
 
         profiling_collect_backtrace: '%kernel.debug%'
     orm:
