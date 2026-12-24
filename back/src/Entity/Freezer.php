@@ -13,6 +13,7 @@ use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
 use App\ApiResource\NewFreezer;
 use App\State\CreateFreezerProcessor;
+use App\State\DeleteFreezerProcessor;
 use App\State\ParentProvider;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
@@ -42,7 +43,7 @@ use Symfony\Component\Validator\Constraints as Assert;
         ),
         new Get(),
         new Patch(denormalizationContext: ['groups' => ['freezer:write', 'position:write']]),
-        new Delete(),
+        new Delete(processor: DeleteFreezerProcessor::class),
     ],
     normalizationContext: ['groups' => ['freezer:read']],
 )]

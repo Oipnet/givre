@@ -1,0 +1,241 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Entity;
+
+use ApiPlatform\Doctrine\Orm\State\Options;
+use ApiPlatform\Metadata\ApiResource;
+use ApiPlatform\Metadata\Get;
+use ApiPlatform\Metadata\GetCollection;
+use ApiPlatform\Metadata\Link;
+use ApiPlatform\Metadata\Patch;
+use ApiPlatform\Metadata\Post;
+use App\ApiResource\NewItem;
+use App\State\CreateItemProcessor;
+use App\State\ItemProvider;
+use Doctrine\DBAL\Types\Types;
+use Doctrine\ORM\Mapping as ORM;
+use Doctrine\ORM\QueryBuilder;
+use Symfony\Bridge\Doctrine\Types\UuidType;
+use Symfony\Component\Serializer\Attribute\Context;
+use Symfony\Component\Serializer\Attribute\Groups;
+use Symfony\Component\Serializer\Normalizer\DateTimeNormalizer;
+use Symfony\Component\Uid\Uuid;
+use Symfony\Component\Validator\Constraints as Assert;
+
+/**
+ * Un lot rangé dans un emplacement. Sa quantité n'est pas enregistrée : elle se déduit de ses mouvements.
+ */
+#[ORM\Entity]
+#[ApiResource(
+    operations: [
+        new GetCollection(
+            uriTemplate: '/households/{householdId}/items',
+            uriVariables: ['householdId' => new Link(fromClass: Household::class)],
+            stateOptions: new Options(handleLinks: [self::class, 'inHousehold']),
+            paginationEnabled: false,
+        ),
+        new Get(),
+        new Post(
+            // Avec cette clé, API Platform accepte un identifiant choisi par le client.
+            denormalizationContext: ['api_platform_input_class' => self::class],
+            input: NewItem::class,
+            processor: CreateItemProcessor::class,
+        ),
+        new Patch(),
+    ],
+    normalizationContext: ['groups' => ['item:read'], 'skip_null_values' => false],
+    denormalizationContext: ['groups' => ['item:write']],
+    provider: ItemProvider::class,
+)]
+class Item implements HouseholdOwned
+{
+    /**
+     * Somme des mouvements, remplie par App\State\StockReader.
+     */
+    private int $balance = 0;
+
+    public function __construct(
+        #[ORM\Id]
+        #[ORM\Column(type: UuidType::NAME)]
+        #[Groups(['item:read'])]
+        private Uuid $id,
+        #[ORM\ManyToOne]
+        #[ORM\JoinColumn(nullable: false)]
+        #[Groups(['item:read', 'item:write'])]
+        private Compartment $compartment,
+        #[ORM\Column(length: 120)]
+        #[Assert\NotBlank(message: 'Donnez un nom à l’article.')]
+        #[Assert\Length(max: 120, maxMessage: 'Ce nom est trop long.')]
+        #[Groups(['item:read', 'item:write'])]
+        private string $name,
+        #[ORM\Column(length: 20, enumType: Category::class)]
+        #[Groups(['item:read', 'item:write'])]
+        private Category $category,
+        #[ORM\Column(type: Types::DATE_IMMUTABLE)]
+        #[Context([DateTimeNormalizer::FORMAT_KEY => 'Y-m-d'])]
+        #[Groups(['item:read', 'item:write'])]
+        private \DateTimeImmutable $frozenOn,
+        #[ORM\Column(type: Types::DATE_IMMUTABLE)]
+        #[Context([DateTimeNormalizer::FORMAT_KEY => 'Y-m-d'])]
+        #[Groups(['item:read', 'item:write'])]
+        private \DateTimeImmutable $bestBefore,
+        /**
+         * Vrai si la date limite a été saisie à la main : elle ne doit plus être recalculée.
+         */
+        #[ORM\Column]
+        #[Groups(['item:read', 'item:write'])]
+        private bool $bestBeforeManual,
+        /**
+         * En grammes.
+         */
+        #[ORM\Column(nullable: true)]
+        #[Assert\Range(notInRangeMessage: 'Le poids doit être entre {{ min }} et {{ max }} grammes.', min: 1, max: 100_000)]
+        #[Groups(['item:read', 'item:write'])]
+        private ?int $weight,
+        #[ORM\ManyToOne]
+        #[ORM\JoinColumn(onDelete: 'SET NULL')]
+        private ?User $addedBy,
+    ) {
+        $this->setName($name);
+    }
+
+    public static function getHouseholdPath(): array
+    {
+        return ['compartment', 'freezer', 'household'];
+    }
+
+    /**
+     * Le chemin jusqu'au foyer a plusieurs étapes, ce qu'un Link ne sait pas décrire.
+     *
+     * @param array<string, mixed> $uriVariables
+     */
+    public static function inHousehold(QueryBuilder $queryBuilder, array $uriVariables): void
+    {
+        $queryBuilder
+            ->join($queryBuilder->getRootAliases()[0].'.compartment', 'listed_compartment')
+            ->join('listed_compartment.freezer', 'listed_freezer')
+            ->andWhere('listed_freezer.household = :listed_household')
+            ->setParameter('listed_household', $uriVariables['householdId'], UuidType::NAME);
+    }
+
+    public function getId(): Uuid
+    {
+        return $this->id;
+    }
+
+    public function getCompartment(): Compartment
+    {
+        return $this->compartment;
+    }
+
+    public function setCompartment(Compartment $compartment): void
+    {
+        $this->compartment = $compartment;
+    }
+
+    public function getHousehold(): Household
+    {
+        return $this->compartment->getFreezer()->getHousehold();
+    }
+
+    public function getName(): string
+    {
+        return $this->name;
+    }
+
+    public function setName(string $name): void
+    {
+        $this->name = trim($name);
+    }
+
+    public function getCategory(): Category
+    {
+        return $this->category;
+    }
+
+    public function setCategory(Category $category): void
+    {
+        $this->category = $category;
+    }
+
+    public function getFrozenOn(): \DateTimeImmutable
+    {
+        return $this->frozenOn;
+    }
+
+    public function setFrozenOn(\DateTimeImmutable $frozenOn): void
+    {
+        $this->frozenOn = $frozenOn;
+    }
+
+    public function getBestBefore(): \DateTimeImmutable
+    {
+        return $this->bestBefore;
+    }
+
+    public function setBestBefore(\DateTimeImmutable $bestBefore): void
+    {
+        $this->bestBefore = $bestBefore;
+    }
+
+    public function isBestBeforeManual(): bool
+    {
+        return $this->bestBeforeManual;
+    }
+
+    public function setBestBeforeManual(bool $bestBeforeManual): void
+    {
+        $this->bestBeforeManual = $bestBeforeManual;
+    }
+
+    public function getWeight(): ?int
+    {
+        return $this->weight;
+    }
+
+    public function setWeight(?int $weight): void
+    {
+        $this->weight = $weight;
+    }
+
+    /**
+     * Prénom de la personne qui a ajouté l'article, absent si son compte n'existe plus.
+     */
+    #[Groups(['item:read'])]
+    public function getAddedBy(): ?string
+    {
+        return $this->addedBy?->getFirstName();
+    }
+
+    /**
+     * Quantité à montrer. Deux téléphones hors ligne peuvent sortir la même dernière unité :
+     * les deux sorties sont gardées, et le stock s'arrête à zéro.
+     */
+    #[Groups(['item:read'])]
+    public function getQuantity(): int
+    {
+        return max(0, $this->balance);
+    }
+
+    /**
+     * Somme exacte des mouvements, négative si les sorties dépassent les entrées.
+     * Une correction se calcule à partir d'elle : quantité comptée - balance.
+     */
+    #[Groups(['item:read'])]
+    public function getBalance(): int
+    {
+        return $this->balance;
+    }
+
+    /**
+     * Ne change pas le stock : seul un mouvement le fait.
+     */
+    public function withBalance(int $balance): self
+    {
+        $this->balance = $balance;
+
+        return $this;
+    }
+}

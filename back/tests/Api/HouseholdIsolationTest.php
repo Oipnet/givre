@@ -10,12 +10,16 @@ use ApiPlatform\Metadata\Link;
 use ApiPlatform\Metadata\NotExposed;
 use ApiPlatform\Metadata\Resource\Factory\ResourceMetadataCollectionFactoryInterface;
 use ApiPlatform\Metadata\Resource\Factory\ResourceNameCollectionFactoryInterface;
+use App\Entity\Category;
 use App\Entity\Compartment;
 use App\Entity\Freezer;
 use App\Entity\Household;
 use App\Entity\Invitation;
+use App\Entity\Item;
 use App\Entity\Member;
 use App\Entity\MemberRole;
+use App\Entity\Movement;
+use App\Entity\MovementType;
 use App\Entity\User;
 use App\Security\OpaqueToken;
 use App\Tests\ApiTestCase;
@@ -76,6 +80,9 @@ final class HouseholdIsolationTest extends ApiTestCase
         self::assertNotNull($compartment);
         self::save($household);
         $invitation = self::save(new Invitation($household, $owner, OpaqueToken::hash($household->getId()->toRfc4122()), new \DateTimeImmutable('+1 day')));
+        $today = new \DateTimeImmutable('today');
+        $item = self::save(new Item(Uuid::v7(), $compartment, 'Steaks hachés', Category::Meat, $today, $today, false, null, $owner));
+        $movement = self::save(new Movement(Uuid::v7(), $item, MovementType::Entry, 3, $today, Uuid::v4(), $owner));
 
         return [
             Household::class => $household->getId()->toRfc4122(),
@@ -83,6 +90,8 @@ final class HouseholdIsolationTest extends ApiTestCase
             Compartment::class => $compartment->getId()->toRfc4122(),
             Invitation::class => $invitation->getId()->toRfc4122(),
             Member::class => $member->getId()->toRfc4122(),
+            Item::class => $item->getId()->toRfc4122(),
+            Movement::class => $movement->getId()->toRfc4122(),
         ];
     }
 
@@ -98,6 +107,22 @@ final class HouseholdIsolationTest extends ApiTestCase
         return [
             // L'identifiant d'une invitation, visible dans la liste, ne fait pas entrer dans le foyer.
             'POST /invitations/accept' => ['token' => $ids[Invitation::class]],
+            'POST /items' => [
+                'id' => Uuid::v7()->toRfc4122(),
+                'compartment' => '/api/compartments/'.$ids[Compartment::class],
+                'name' => 'Steaks hachés',
+                'category' => 'meat',
+                'frozenOn' => '2026-12-24',
+                'bestBefore' => '2027-03-24',
+            ],
+            'POST /movements' => [
+                'id' => Uuid::v7()->toRfc4122(),
+                'item' => '/api/items/'.$ids[Item::class],
+                'type' => 'exit',
+                'quantity' => -1,
+                'occurredAt' => '2026-12-24T18:30:00+01:00',
+                'device' => Uuid::v4()->toRfc4122(),
+            ],
         ];
     }
 
