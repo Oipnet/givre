@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { toFormErrors } from '~/lib/form-errors'
 import { describeCompartments } from '~/lib/freezers'
 import { invitationUrl } from '~/lib/invitation'
+import { reminderNames } from '~/lib/reminders'
 
 definePageMeta({ middleware: 'household' })
 
@@ -13,13 +15,21 @@ const { members, invitations, isOwner, load, invite, cancelInvitation, removeMem
 const { freezers, load: loadFreezers } = useFreezers()
 const { installed } = useInstallation()
 const { state: notifications, publicKey, load: loadNotifications, enable, disable } = useNotifications()
+const { reminders, load: loadReminders, change } = useReminders(() => household.value?.id)
 const created = ref<CreatedInvitation>()
 
-const loading = useSubmission(() => Promise.all([load(), loadFreezers(), loadNotifications()]))
+const loading = useSubmission(() => Promise.all([load(), loadFreezers(), loadNotifications(), loadReminders()]))
 const inviting = useSubmission(async () => {
   created.value = await invite()
 })
 
+const reminderError = ref('')
+async function setReminder(id: string, changed: ReminderChange) {
+  reminderError.value = ''
+  await change(id, changed).catch((error) => {
+    reminderError.value = toFormErrors(error).message || 'La demande a échoué. Réessayez.'
+  })
+}
 const enabling = useSubmission(enable)
 const disabling = useSubmission(disable)
 
@@ -126,7 +136,7 @@ onMounted(loading.submit)
       <UxCarte
         v-if="notifications"
         titre="Me prévenir"
-        sous-titre="Le lundi à 18 h, les produits à finir en priorité. S’il n’y en a pas, vous ne recevez rien."
+        sous-titre="Une fois par semaine, au moment choisi, et seulement s’il y a quelque chose à dire."
       >
         <template v-if="notifications === 'install'">
           <UxTexte>Sur iPhone, installez d’abord Givre pour recevoir les notifications.</UxTexte>
@@ -147,7 +157,21 @@ onMounted(loading.submit)
           Les notifications de Givre sont bloquées sur cet appareil. Autorisez-les dans ses réglages, puis revenez ici.
         </UxTexte>
         <template v-else-if="notifications === 'on'">
-          <UxTexte>Cet appareil reçoit les notifications.</UxTexte>
+          <UxRappel
+            v-for="reminder in reminders"
+            :key="reminder.id"
+            :libelle="reminderNames[reminder.type]"
+            :actif="reminder.enabled"
+            :jour="reminder.weekday"
+            :heure="reminder.time"
+            @update:actif="enabled => setReminder(reminder.id, { enabled })"
+            @update:jour="weekday => setReminder(reminder.id, { weekday })"
+            @update:heure="time => setReminder(reminder.id, { time })"
+          />
+          <UxErreur :texte="reminderError" />
+          <UxTexte niveau="discret">
+            Cet appareil reçoit les notifications. Ces réglages valent pour tous vos appareils.
+          </UxTexte>
           <UxErreur :texte="disabling.errors.value.message" />
           <UxBouton
             variante="discret"

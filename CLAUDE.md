@@ -126,7 +126,8 @@ Une page charge ses données par un composable (`app/composables/`). Les types �
 
 - Chaque membre a un rappel de chaque type (`Reminder`, `ReminderType`), créé avec lui. `nextAt` est l'heure du prochain envoi, calculée dans le fuseau de la personne (`User::getTimeZone()`), et vide si le rappel est désactivé.
 - Le service `reminders` de `compose.yaml` lance `app:reminders:send` chaque minute. L'envoi suivant est prévu avant d'envoyer : une panne fait perdre un rappel, jamais le répéter.
-- **Le texte d'un type est une classe qui implémente `ReminderContent`**, trouvée par Symfony. `compose()` rend `null` s'il n'y a rien à dire, et rien n'est envoyé. Un type sans classe n'est jamais envoyé.
+- **Le texte d'un type est une classe qui implémente `ReminderContent`**, trouvée par Symfony. `compose()` rend `null` s'il n'y a rien à dire, et rien n'est envoyé. Un type sans classe n'est ni envoyé ni proposé dans les réglages.
+- `ReminderExtension` ne montre à chacun que ses propres rappels. Un réglage passe par `PlanReminderProcessor`, qui recalcule `nextAt`.
 - « À finir » suit la même règle que le filtre de l'accueil : `SOON_DAYS` existe dans `app/lib/stock.ts` et dans `ToFinishContent`.
 - `PushSender` écrit aux seuls services d'envoi des navigateurs, listés dans `NewPushSubscription`, et supprime un abonnement expiré (404 ou 410).
 - `useNotifications()` abonne l'appareil au toucher d'un bouton de « Notre foyer », jamais à l'ouverture, puis renvoie l'abonnement et le fuseau à chaque ouverture.

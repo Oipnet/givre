@@ -49,13 +49,29 @@ test('les notifications se demandent dans « Notre foyer », et s’arrêtent au
   const subscribing = page.waitForResponse('**/api/push/subscribe')
   await page.getByRole('button', { name: 'Recevoir les notifications' }).click()
   expect((await subscribing).status()).toBe(204)
-  await expect(page.getByText('Cet appareil reçoit les notifications.')).toBeVisible()
+  await expect(page.getByText('Cet appareil reçoit les notifications')).toBeVisible()
 
   // À chaque ouverture, le serveur reçoit le fuseau du moment.
   const renewing = page.waitForRequest('**/api/push/subscribe')
   await page.reload()
   expect((await renewing).postDataJSON()).toMatchObject({ timeZone: 'Europe/Paris' })
-  await expect(page.getByText('Cet appareil reçoit les notifications.')).toBeVisible()
+  await expect(page.getByText('Cet appareil reçoit les notifications')).toBeVisible()
+
+  // Le réglage reste après une nouvelle ouverture.
+  const reminder = page.getByRole('group', { name: 'À finir cette semaine' })
+  await expect(reminder.getByLabel('Jour')).toHaveValue('1')
+  await expect(reminder.getByLabel('Heure')).toHaveValue('18:00')
+  const saved = () => page.waitForResponse(response => response.url().includes('/api/reminders/') && response.ok())
+  await Promise.all([saved(), reminder.getByLabel('Jour').selectOption('jeudi')])
+  await Promise.all([saved(), reminder.getByLabel('Heure').fill('19:15').then(() => reminder.getByLabel('Heure').blur())])
+  await page.reload()
+  await expect(reminder.getByLabel('Jour')).toHaveValue('4')
+  await expect(reminder.getByLabel('Heure')).toHaveValue('19:15')
+
+  await Promise.all([saved(), reminder.getByRole('switch').click()])
+  await page.reload()
+  await expect(reminder.getByRole('switch')).not.toBeChecked()
+  await expect(reminder.getByLabel('Jour')).toBeHidden()
 
   const unsubscribing = page.waitForResponse('**/api/push/unsubscribe')
   await page.getByRole('button', { name: 'Arrêter sur cet appareil' }).click()
