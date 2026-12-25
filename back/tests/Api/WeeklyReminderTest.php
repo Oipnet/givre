@@ -45,7 +45,7 @@ final class WeeklyReminderTest extends ApiTestCase
             $this->addItem($name);
         }
         $message = $this->check();
-        self::assertSame(['5 produits à vérifier, une minute devant la porte ouverte.', '/verification'], [$message?->body, $message?->path]);
+        self::assertSame(['5 produits à vérifier, une minute devant la porte ouverte.', '/verification'], [$message->body, $message->path]);
     }
 
     public function testLesProduitsDejaVerifiesNeSontPlusAnnonces(): void
