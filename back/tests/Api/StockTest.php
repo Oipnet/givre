@@ -50,6 +50,8 @@ final class StockTest extends ApiTestCase
             'balance' => 0,
             'photoId' => null,
             'barcode' => null,
+            'checkedAt' => null,
+            'movedAt' => null,
         ], $item);
     }
 
@@ -90,6 +92,19 @@ final class StockTest extends ApiTestCase
         $items = self::createApiClient($this->user)->request('GET', '/api/households/'.$this->household->getId().'/items')->toArray();
 
         self::assertEquals([$steaks => 5, $peas => 2], array_column($items, 'quantity', 'id'));
+    }
+
+    public function testUnArticleDonneLHeureDeSonDernierMouvement(): void
+    {
+        $steaks = $this->createItemId();
+        $this->move($steaks, 'entry', 6, ['occurredAt' => '2026-12-24T18:30:00+01:00']);
+        // Un téléphone hors ligne envoie ses mouvements plus tard.
+        $this->move($steaks, 'exit', -1, ['occurredAt' => '2026-12-20T12:00:00+01:00']);
+
+        $movedAt = $this->read($steaks)['movedAt'];
+
+        self::assertIsString($movedAt);
+        self::assertEquals(new \DateTimeImmutable('2026-12-24T18:30:00+01:00'), new \DateTimeImmutable($movedAt));
     }
 
     public function testLaListeSeLimiteAuFoyerDemande(): void

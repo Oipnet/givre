@@ -351,6 +351,40 @@ function deplacer(index: number, vers: number) {
     </UxFormulaire>
 
     <UxTexte niveau="section">
+      Semaine
+    </UxTexte>
+    <UxProgression
+      :etape="2"
+      :total="5"
+    />
+    <UxProduitAVerifier
+      nom="Framboises 500 g"
+      :quantite="1"
+      lieu="Garage, Tiroir 2 (bas)"
+      raison="Pas touché depuis 5 mois"
+    />
+    <UxPile sens="grille">
+      <UxBouton
+        variante="secondaire"
+        grand
+      >
+        Non
+      </UxBouton>
+      <UxBouton grand>
+        Oui
+      </UxBouton>
+    </UxPile>
+    <UxChiffres :chiffres="[{ valeur: 7, libelle: 'entrés' }, { valeur: 9, libelle: 'sortis' }]" />
+    <UxCarte titre="À finir en premier">
+      <UxListe :lignes="[{ nom: 'Soupe de potiron', echeance: { etat: 'depasse', texte: 'Dépassé de 4 j' } }, { nom: 'Steaks hachés', echeance: { etat: 'bientot', texte: 'Encore 9 j' } }]" />
+    </UxCarte>
+    <UxListe :lignes="[{ nom: 'Pavés de saumon', quantite: 4 }, { nom: 'Baguettes', quantite: 2 }]" />
+    <UxListe
+      :lignes="[]"
+      vide="Rien n’est entré."
+    />
+
+    <UxTexte niveau="section">
       Étiquettes
     </UxTexte>
     <UxEtiquette
