@@ -22,6 +22,7 @@ use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\Uid\Uuid;
+use Symfony\Contracts\HttpClient\ResponseInterface;
 
 final class PushTest extends ApiTestCase
 {
@@ -199,6 +200,100 @@ final class PushTest extends ApiTestCase
 
         self::assertSame([], $this->sendAt('2026-12-29T03:00:00Z'));
         self::assertCount(1, $this->sendAt('2027-01-04T17:00:00Z'));
+    }
+
+    public function testChacunRegleSesRappels(): void
+    {
+        $this->subscribe($this->user);
+        $this->addItem('Steaks hachés', '2026-12-30');
+        $id = $this->reminder($this->user)['id'];
+
+        // Mercredi à 08:30.
+        $changed = $this->change($this->user, $id, ['weekday' => 3, 'time' => '08:30'])->toArray();
+        self::assertSame(['id' => $id, 'weekday' => 3, 'time' => '08:30', 'type' => 'to_finish', 'enabled' => true], $changed);
+
+        self::assertSame([], $this->sendAt(self::MONDAY));
+        self::assertCount(1, $this->sendAt('2026-12-30T07:30:00Z'));
+    }
+
+    public function testUnRappelDesactiveNePartPlus(): void
+    {
+        $this->subscribe($this->user);
+        $this->addItem('Steaks hachés', '2026-12-30');
+        $id = $this->reminder($this->user)['id'];
+
+        $this->change($this->user, $id, ['enabled' => false]);
+        self::assertFalse($this->reminder($this->user)['enabled']);
+        // Changer l'heure ou le fuseau ne le réactive pas.
+        $this->change($this->user, $id, ['time' => '19:00']);
+        $this->subscribe($this->user, ['timeZone' => 'America/Montreal']);
+        self::assertSame([], $this->sendAt(self::MONDAY));
+        self::assertSame([], $this->sendAt('2026-12-29T00:00:00Z'));
+
+        $this->change($this->user, $id, ['enabled' => true, 'time' => '18:00']);
+        self::assertCount(1, $this->sendAt('2027-01-04T23:00:00Z'));
+    }
+
+    public function testUnMembreNeVoitPasLesRappelsDesAutres(): void
+    {
+        $other = self::createUser('dominique@example.com');
+        $entityManager = self::service(EntityManagerInterface::class, EntityManagerInterface::class);
+        $household = $entityManager->find(Household::class, $this->household->getId());
+        self::assertNotNull($household);
+        self::save($household->addMember($other, MemberRole::Member));
+        $mine = $this->reminder($this->user)['id'];
+
+        self::assertNotSame($mine, $this->reminder($other)['id']);
+        $this->change($other, $mine, ['enabled' => false]);
+        self::assertResponseStatusCodeSame(404);
+        self::assertTrue($this->reminder($this->user)['enabled']);
+    }
+
+    /**
+     * @param array<string, mixed> $change
+     */
+    #[DataProvider('incorrectChanges')]
+    public function testUnReglageIncorrectEstRefuse(array $change): void
+    {
+        $this->change($this->user, $this->reminder($this->user)['id'], $change);
+
+        self::assertResponseStatusCodeSame(422);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function incorrectChanges(): iterable
+    {
+        yield 'jour' => [['weekday' => 8]];
+        yield 'heure' => [['time' => '24:00']];
+        yield 'texte' => [['time' => 'midi']];
+    }
+
+    /**
+     * Le rappel « à finir » de cette personne.
+     *
+     * @return array{id: string, enabled: bool}
+     */
+    private function reminder(User $user): array
+    {
+        /** @var list<array{id: string, type: string, enabled: bool}> $reminders */
+        $reminders = self::createApiClient($user)->request('GET', '/api/households/'.$this->household->getId().'/reminders')->toArray();
+        $reminder = array_find($reminders, static fn (array $reminder): bool => 'to_finish' === $reminder['type']);
+        self::assertNotNull($reminder);
+
+        return $reminder;
+    }
+
+    /**
+     * @param array<string, mixed> $change
+     */
+    private function change(User $user, string $id, array $change): ResponseInterface
+    {
+        return self::createApiClient($user)->request('PATCH', '/api/reminders/'.$id, [
+            'json' => $change,
+            'headers' => ['content-type' => 'application/merge-patch+json'],
+        ]);
     }
 
     /**

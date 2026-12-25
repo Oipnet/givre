@@ -21,6 +21,7 @@ use App\Entity\MemberRole;
 use App\Entity\Movement;
 use App\Entity\MovementType;
 use App\Entity\Photo;
+use App\Entity\Reminder;
 use App\Entity\User;
 use App\Security\OpaqueToken;
 use App\Tests\ApiTestCase;
@@ -96,6 +97,7 @@ final class HouseholdIsolationTest extends ApiTestCase
             Compartment::class => $compartment->getId()->toRfc4122(),
             Invitation::class => $invitation->getId()->toRfc4122(),
             Member::class => $member->getId()->toRfc4122(),
+            Reminder::class => $member->getReminders()[0]?->getId()->toRfc4122() ?? '',
             Item::class => $item->getId()->toRfc4122(),
             Movement::class => $movement->getId()->toRfc4122(),
         ];

@@ -23,6 +23,7 @@ const choisis = ref(['Garage'])
 const prenom = ref('')
 const alerte = ref(true)
 const resume = ref(false)
+const rappel = ref({ actif: true, jour: 1, heure: '18:00' })
 const recherche = ref('')
 const rayon = ref('Légumes')
 const propositions = [
@@ -237,6 +238,13 @@ function deplacer(index: number, vers: number) {
         desactive
       />
     </UxPile>
+
+    <UxRappel
+      v-model:actif="rappel.actif"
+      v-model:jour="rappel.jour"
+      v-model:heure="rappel.heure"
+      libelle="Produits à finir"
+    />
 
     <UxTexte niveau="section">
       Recherche

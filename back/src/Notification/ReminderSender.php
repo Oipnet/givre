@@ -5,11 +5,9 @@ declare(strict_types=1);
 namespace App\Notification;
 
 use App\Entity\Reminder;
-use App\Entity\ReminderType;
 use App\Repository\ReminderRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
-use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 
 /**
  * Envoie les rappels dont l'heure est venue.
@@ -21,12 +19,8 @@ final readonly class ReminderSender
      */
     private const string MAX_DELAY = '-3 hours';
 
-    /**
-     * @param iterable<ReminderContent> $contents
-     */
     public function __construct(
-        #[AutowireIterator(ReminderContent::class)]
-        private iterable $contents,
+        private ReminderContents $contents,
         private ReminderRepository $reminders,
         private PushSender $sender,
         private EntityManagerInterface $entityManager,
@@ -52,7 +46,7 @@ final readonly class ReminderSender
     private function send(Reminder $reminder, \DateTimeImmutable $now): void
     {
         $user = $reminder->getMember()->getUser();
-        $content = $this->contentOf($reminder->getType());
+        $content = $this->contents->of($reminder->getType());
         if (null === $content || !$this->sender->canReach($user)) {
             return;
         }
@@ -61,16 +55,5 @@ final readonly class ReminderSender
         if (null !== $message) {
             $this->sender->send($user, $message, $reminder->getType()->value);
         }
-    }
-
-    private function contentOf(ReminderType $type): ?ReminderContent
-    {
-        foreach ($this->contents as $content) {
-            if ($content->type() === $type) {
-                return $content;
-            }
-        }
-
-        return null;
     }
 }
