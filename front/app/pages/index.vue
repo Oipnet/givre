@@ -5,6 +5,7 @@ import { describeConnection, describeUnsent } from '~/lib/local'
 import type { Filter } from '~/lib/search'
 import type { StockLine } from '~/lib/stock'
 import type { Suggestion } from '~/lib/suggestions'
+import { usedLines } from '~/lib/meals'
 import { askStock, availableFilters, filterNames, isFilter } from '~/lib/search'
 import { deadline, lineOf, stockByCompartment } from '~/lib/stock'
 import { placeName, readQuantity, suggestProducts, writtenProduct } from '~/lib/suggestions'
@@ -12,7 +13,7 @@ import { placeName, readQuantity, suggestProducts, writtenProduct } from '~/lib/
 /**
  * Les congélateurs, comme si on ouvrait la porte : leurs tiroirs et ce qu'ils contiennent.
  * Sur téléphone, celui de l'onglet choisi ; sur grand écran, tous côte à côte.
- * Sur grand écran, la fiche (`/?produit=…`), le rangement (`/?nom=…`) et la dictée (`/?dictee`) s'ouvrent dans un volet, à côté du stock.
+ * Sur grand écran, la fiche (`/?produit=…`), le rangement (`/?nom=…`), la dictée (`/?dictee`) et les idées de repas (`/?repas`) s'ouvrent dans un volet, à côté du stock.
  * La recherche (`/?q=…`) n'est pas une autre page :
  * le champ du bas reste en place, sinon le clavier de l'iPhone se fermerait à l'ouverture.
  */
@@ -126,33 +127,38 @@ const searchState = () => searching.value
   : {}
 
 const wide = useWideScreen()
-/** Ce que montre le volet : la fiche d'un produit, un produit à ranger, ou la dictée d'une phrase, nouvelle (vide) ou gardée. */
+/**
+ * Ce que montre le volet : la fiche d'un produit, un produit à ranger, la dictée d'une phrase, nouvelle (vide) ou gardée,
+ * ou les idées de repas, toutes (vide) ou une seule.
+ */
 const sheet = computed(() => ({
   product: String(route.query.produit ?? ''),
   name: String(route.query.nom ?? ''),
   quantity: Number(route.query.quantite) || undefined,
   sentence: route.query.dictee === undefined ? undefined : String(route.query.dictee ?? ''),
+  meal: route.query.repas === undefined ? undefined : String(route.query.repas ?? ''),
 }))
-const sheetOpen = computed(() => sheet.value.product !== '' || sheet.value.name !== '' || sheet.value.sentence !== undefined)
+const sheetOpen = computed(() => sheet.value.product !== '' || sheet.value.name !== '' || sheet.value.sentence !== undefined || sheet.value.meal !== undefined)
 const closeSheet = () => navigateTo({ query: searchState() }, { replace: true })
 
-function pageOf({ product, name, quantity, sentence }: typeof sheet.value): RouteLocationRaw {
+function pageOf({ product, name, quantity, sentence, meal }: typeof sheet.value): RouteLocationRaw {
   if (product) return `/produits/${product}`
   if (sentence !== undefined) return { path: '/dicter', query: { phrase: sentence || undefined } }
+  if (meal !== undefined) return { path: '/repas', query: { idee: meal || undefined } }
   return { path: '/ajouter', query: { nom: name, quantite: quantity } }
 }
 
 async function show(next: Partial<typeof sheet.value>) {
   await opening
-  const { product = '', name = '', quantity, sentence } = next
+  const { product = '', name = '', quantity, sentence, meal } = next
   if (wide.value) {
     // Passer d'un produit à l'autre n'allonge pas l'historique : le retour ferme le volet.
-    const query = { ...searchState(), produit: product || undefined, nom: name || undefined, quantite: quantity, dictee: sentence }
+    const query = { ...searchState(), produit: product || undefined, nom: name || undefined, quantite: quantity, dictee: sentence, repas: meal }
     return navigateTo({ query }, { replace: sheetOpen.value })
   }
   // Le retour retrouve la recherche telle quelle.
   if (searching.value) await navigateTo({ query: searchState() }, { replace: true })
-  await navigateTo(pageOf({ product, name, quantity, sentence }))
+  await navigateTo(pageOf({ product, name, quantity, sentence, meal }))
 }
 
 // Fenêtre rétrécie, ou adresse ouverte sur un téléphone : pas de place pour le volet, la page le remplace.
@@ -164,7 +170,12 @@ const choose = (name: string) => show({ name, quantity: asked.value.quantity })
 
 /** Une ligne à zéro, gardée le temps d'annuler, ne s'ouvre pas. */
 const open = ({ lots: [lot] }: StockLine) => lot && show({ product: lot.id })
-const openLine = computed(() => wide.value ? lineOf(items.value ?? [], sheet.value.product)?.id : undefined)
+/** Les lignes que montre le volet : le produit ouvert, ou ceux d'une idée de repas. */
+const openLines = computed(() => {
+  if (!wide.value) return []
+  const idea = data.value.meals?.ideas.find(({ id }) => id === sheet.value.meal)
+  return idea ? usedLines(idea, items.value ?? []) : [lineOf(items.value ?? [], sheet.value.product)?.id]
+})
 
 // Le message couvrirait les propositions les plus proches du pouce.
 watch(searching, (open) => {
@@ -191,6 +202,14 @@ watch(searching, (open) => {
       <UxSelonEcran :sur="searching ? 'ordinateur' : 'partout'">
         <UxEntete titre="Givre">
           <template #actions>
+            <UxBoutonIcone
+              v-if="freezers?.length"
+              icone="repas"
+              libelle="Idées de repas"
+              variante="entete"
+              etendu
+              @click="show({ meal: '' })"
+            />
             <UxBoutonIcone
               icone="semaine"
               libelle="Vérifier"
@@ -301,7 +320,7 @@ watch(searching, (open) => {
           :quantite="item.quantity"
           :echeance="deadline(item.bestBefore)"
           :lieu="placeName(freezers ?? [], item.compartmentId)"
-          :ouverte="item.id === openLine"
+          :ouverte="openLines.includes(item.id)"
           @ouvrir="open(item)"
           @sortir="takeOut(item)"
         />
@@ -338,7 +357,7 @@ watch(searching, (open) => {
                 :nom="item.name"
                 :quantite="item.quantity"
                 :echeance="deadline(item.bestBefore)"
-                :ouverte="item.id === openLine"
+                :ouverte="openLines.includes(item.id)"
                 @ouvrir="open(item)"
                 @sortir="takeOut(item)"
               />
@@ -377,8 +396,8 @@ watch(searching, (open) => {
       #volet
     >
       <UxVolet
-        :key="sheet.product || sheet.name || `dictee-${sheet.sentence}`"
-        :libelle="sheet.product ? 'Fiche du produit' : sheet.name ? 'Produit à ranger' : 'Dictée'"
+        :key="sheet.product || sheet.name || (sheet.meal === undefined ? `dictee-${sheet.sentence}` : 'repas')"
+        :libelle="sheet.product ? 'Fiche du produit' : sheet.name ? 'Produit à ranger' : sheet.meal === undefined ? 'Dictée' : 'Idées de repas'"
         @fermer="closeSheet"
       >
         <UxEcranProduit
@@ -390,6 +409,12 @@ watch(searching, (open) => {
           v-else-if="sheet.sentence !== undefined"
           :phrase="sheet.sentence"
           @fini="closeSearch"
+        />
+        <UxEcranRepas
+          v-else-if="sheet.meal !== undefined"
+          :idee="sheet.meal"
+          @choisir="show({ meal: $event })"
+          @fini="closeSheet"
         />
         <UxEcranRangement
           v-else

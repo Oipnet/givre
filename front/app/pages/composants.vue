@@ -35,6 +35,8 @@ const article = ref(newDraft({ name: 'Lasagnes', category: 'homemade', compartme
 const congelateursArticle = [{ id: 'garage', name: 'Garage', compartments: [{ id: 'haut', name: 'Tiroir 1 (haut)' }] }]
 const phrase = ref('3 steaks hachés et un sac de haricots verts')
 const sortis = ref(2)
+const personnes = ref(2)
+const envie = ref('any')
 const lotSteaks: Item = { id: 'steaks', compartmentId: 'haut', name: 'Steaks hachés', category: 'meat', frozenOn: '2026-10-03', bestBefore: '2027-01-03', bestBeforeManual: false, weight: null, addedBy: null, quantity: 4, balance: 4, photoId: null, barcode: null }
 const aRanger = ref(newDraft({ name: 'Petits pois', category: 'vegetables', compartmentId: 'haut', quantity: 0 }))
 const deplie = ref(false)
@@ -383,6 +385,55 @@ function deplacer(index: number, vers: number) {
       :lignes="[]"
       vide="Rien n’est entré."
     />
+
+    <UxTexte niveau="section">
+      Idées de repas
+    </UxTexte>
+    <UxCarteRepas
+      nom="Soupe de potiron, tartines au basilic"
+      :minutes="15"
+      :echeances="[{ etat: 'depasse', texte: 'Soupe de potiron, dépassé de 4 j' }]"
+      principale
+    />
+    <UxCarteRepas
+      nom="Steaks hachés, purée et petits pois"
+      :minutes="30"
+      :echeances="[{ etat: 'bientot', texte: 'Steaks hachés, 9 j' }]"
+    />
+    <UxCarte>
+      <UxLigneQuantite
+        v-model="personnes"
+        nom="Soupe de potiron"
+        detail="Cuisine, Tiroir 3 (bas)"
+        :echeance="{ etat: 'depasse', texte: 'Dépassé de 4 j' }"
+        :max="3"
+      />
+      <UxLigneQuantite
+        :model-value="0"
+        nom="Basilic ciselé"
+        detail="Garage, Étagère. Entamé, il reste au congélateur."
+        :max="1"
+      />
+    </UxCarte>
+    <UxRecette
+      :extras="['Fromage frais']"
+      :etapes="['Réchauffer la soupe à feu doux, jusqu’à ébullition.', 'Tartiner de fromage frais et parsemer de basilic.']"
+    />
+    <UxFiltres
+      v-model="envie"
+      libelle="Envies"
+      :options="[{ valeur: 'any', libelle: 'Peu importe' }, { valeur: 'quick', libelle: 'Rapide' }]"
+    />
+    <UxSelonEcran sur="ordinateur">
+      <UxVolet libelle="Exemple d’attente">
+        <UxAttente
+          titre="Je cherche des idées avec"
+          :produits="[{ nom: 'Soupe de potiron', echeance: { etat: 'depasse', texte: 'Dépassé de 4 j' } }]"
+          suite="et le reste du congélateur."
+          note="Quelques secondes suffisent."
+        />
+      </UxVolet>
+    </UxSelonEcran>
 
     <UxTexte niveau="section">
       Étiquettes

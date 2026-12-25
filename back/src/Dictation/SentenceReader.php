@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Dictation;
 
+use App\Claude\ClaudeClient;
+use App\Claude\ClaudeUnavailable;
+use App\Claude\UnreadableAnswer;
 use App\Entity\Category;
 use App\Entity\Compartment;
 use App\Entity\Household;
 use App\Entity\MovementType;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpClientException;
-use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
  * Demande à Claude de transformer une phrase en produits.
@@ -20,11 +20,6 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  */
 final readonly class SentenceReader
 {
-    private const string URL = 'https://api.anthropic.com/v1/messages';
-    /**
-     * Le modèle Claude le plus économique, et le plus rapide.
-     */
-    private const string MODEL = 'claude-haiku-5-5';
     /**
      * En secondes. La personne attend devant son congélateur.
      */
@@ -50,10 +45,7 @@ final readonly class SentenceReader
         TEXT;
 
     public function __construct(
-        private HttpClientInterface $httpClient,
-        #[Autowire(env: 'ANTHROPIC_API_KEY')]
-        #[\SensitiveParameter]
-        private string $apiKey,
+        private ClaudeClient $claude,
     ) {
     }
 
@@ -65,13 +57,14 @@ final readonly class SentenceReader
      */
     public function read(string $sentence, Household $household): array
     {
-        if ('' === $this->apiKey) {
-            throw new ClaudeUnavailable('ANTHROPIC_API_KEY n\'est pas renseignée.');
-        }
-
         $places = self::places($household);
+        $list = '';
+        foreach ($places as $number => $compartment) {
+            $list .= \sprintf("%d. %s, %s\n", $number, $compartment->getFreezer()->getName(), $compartment->getName());
+        }
+        $question = \sprintf("Emplacements :\n%s\nPhrase :\n%s", $list, $sentence);
 
-        return self::parse($this->ask($sentence, $places), $places);
+        return self::parse($this->claude->ask(self::INSTRUCTIONS, $question, self::schema(), self::TIMEOUT), $places);
     }
 
     /**
@@ -87,36 +80,6 @@ final readonly class SentenceReader
         }
 
         return $places;
-    }
-
-    /**
-     * @param array<int, Compartment> $places
-     *
-     * @return array<mixed> la réponse de l'API
-     */
-    private function ask(string $sentence, array $places): array
-    {
-        $list = '';
-        foreach ($places as $number => $compartment) {
-            $list .= \sprintf("%d. %s, %s\n", $number, $compartment->getFreezer()->getName(), $compartment->getName());
-        }
-
-        try {
-            return $this->httpClient->request('POST', self::URL, [
-                'headers' => ['x-api-key' => $this->apiKey, 'anthropic-version' => '2026-10-21'],
-                'json' => [
-                    'model' => self::MODEL,
-                    // Compte aussi la réflexion du modèle.
-                    'max_tokens' => 8000,
-                    'system' => self::INSTRUCTIONS,
-                    'messages' => [['role' => 'user', 'content' => \sprintf("Emplacements :\n%s\nPhrase :\n%s", $list, $sentence)]],
-                    'output_config' => ['effort' => 'low', 'format' => ['type' => 'json_schema', 'schema' => self::schema()]],
-                ],
-                'max_duration' => self::TIMEOUT,
-            ])->toArray();
-        } catch (HttpClientException $exception) {
-            throw new ClaudeUnavailable('Claude ne répond pas : '.$exception->getMessage(), previous: $exception);
-        }
     }
 
     /**
@@ -154,19 +117,7 @@ final readonly class SentenceReader
      */
     private static function parse(array $answer, array $places): array
     {
-        // Une réponse coupée ou refusée n'a pas de JSON complet.
-        if ('end_turn' !== ($answer['stop_reason'] ?? null)) {
-            throw new UnreadableAnswer('Réponse incomplète.');
-        }
-
-        // La réflexion du modèle, si elle est là, précède le texte.
-        $texts = array_filter(
-            \is_array($answer['content'] ?? null) ? $answer['content'] : [],
-            static fn (mixed $block): bool => \is_array($block) && 'text' === ($block['type'] ?? null),
-        );
-        $text = array_last($texts)['text'] ?? null;
-        $data = \is_string($text) ? json_decode($text, true) : null;
-        $products = \is_array($data) ? $data['products'] ?? null : null;
+        $products = $answer['products'] ?? null;
         if (!\is_array($products) || \count($products) > self::MAX_PRODUCTS) {
             throw new UnreadableAnswer('Réponse sans liste de produits.');
         }

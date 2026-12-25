@@ -1,6 +1,7 @@
 import type { APIRequestContext, Page } from '@playwright/test'
 import type { DictatedProduct } from '../shared/types/dictation'
 import type { Item, NewItem, NewMovement } from '../shared/types/item'
+import type { MealIdea, MealRequest } from '../shared/types/meal'
 import type { Change, SyncRequest, SyncResponse } from '../shared/types/sync'
 import { expect } from '@playwright/test'
 import { uuidv7 } from '../app/lib/uuid'
@@ -160,4 +161,15 @@ export function answerDictation(page: Page, products: Partial<DictatedProduct>[]
   return page.route('**/api/households/*/dictations', route => route.fulfill({
     json: { products: products.map(product => ({ action: 'entry', quantity: 1, weight: null, category: 'other', compartmentId: null, ...product })) },
   }))
+}
+
+/** Simule la recherche d'idées de repas, et garde les demandes reçues. Aucun test n'appelle Claude. */
+export async function answerMeals(page: Page, ...answers: MealIdea[][]) {
+  const requests: MealRequest[] = []
+  await page.route('**/api/households/*/meal-ideas', (route) => {
+    const ideas = answers[Math.min(requests.length, answers.length - 1)]
+    requests.push(route.request().postDataJSON())
+    return route.fulfill({ json: { ideas } })
+  })
+  return requests
 }

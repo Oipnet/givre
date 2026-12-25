@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace App\Dictation;
+namespace App\Claude;
 
 /**
- * Claude a répondu, mais pas avec une liste de produits utilisable.
+ * Claude a répondu, mais sa réponse est inutilisable.
  */
 final class UnreadableAnswer extends \RuntimeException
 {

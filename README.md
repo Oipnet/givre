@@ -20,7 +20,7 @@ Le premier démarrage installe les dépendances et prend quelques minutes.
 
 Si un de ces ports est déjà pris, copier `.env.example` en `.env` et y changer les ports, puis relancer. Les liens des emails suivent le port de l'application.
 
-La dictée a besoin d'une clé de l'[API Claude](https://platform.claude.com/), à mettre dans `ANTHROPIC_API_KEY` : dans `.env` en développement, dans `.env.prod` en production. Sans elle, tout le reste marche, et une phrase dictée se saisit à la main.
+La dictée et les idées de repas ont besoin d'une clé de l'[API Claude](https://platform.claude.com/), à mettre dans `ANTHROPIC_API_KEY` : dans `.env` en développement, dans `.env.prod` en production. Sans elle, tout le reste marche, et une phrase dictée se saisit à la main.
 
 Les commandes de contrôle et les conventions sont dans [CLAUDE.md](CLAUDE.md).
 
