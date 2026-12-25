@@ -56,6 +56,18 @@ class Item implements HouseholdOwned
      */
     private int $balance = 0;
 
+    /**
+     * Heure du dernier mouvement, remplie elle aussi par App\State\StockReader.
+     */
+    private ?\DateTimeImmutable $movedAt = null;
+
+    /**
+     * Dernière fois qu'une personne a regardé si l'article est encore là. Absent s'il n'a jamais été vérifié.
+     */
+    #[ORM\Column(type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+    #[Groups(['item:read', 'item:write'])]
+    private ?\DateTimeImmutable $checkedAt = null;
+
     #[ORM\OneToOne(cascade: ['persist'], orphanRemoval: true)]
     #[ORM\JoinColumn(onDelete: 'SET NULL')]
     private ?Photo $photo = null;
@@ -240,6 +252,17 @@ class Item implements HouseholdOwned
         $this->markEdited('weight');
     }
 
+    public function getCheckedAt(): ?\DateTimeImmutable
+    {
+        return $this->checkedAt;
+    }
+
+    public function setCheckedAt(?\DateTimeImmutable $checkedAt): void
+    {
+        $this->checkedAt = $checkedAt;
+        $this->markEdited('checkedAt');
+    }
+
     public function getBarcode(): ?string
     {
         return $this->barcode;
@@ -320,11 +343,21 @@ class Item implements HouseholdOwned
     }
 
     /**
+     * Heure du dernier mouvement, donnée par l'appareil qui l'a fait. Absente sans mouvement.
+     */
+    #[Groups(['item:read'])]
+    public function getMovedAt(): ?\DateTimeImmutable
+    {
+        return $this->movedAt;
+    }
+
+    /**
      * Ne change pas le stock : seul un mouvement le fait.
      */
-    public function withBalance(int $balance): self
+    public function withStock(int $balance, ?\DateTimeImmutable $movedAt): self
     {
         $this->balance = $balance;
+        $this->movedAt = $movedAt;
 
         return $this;
     }

@@ -85,6 +85,14 @@ La fiche (`/produits/{id}`) montre une ligne à partir de l'identifiant d'un de 
 
 Sur grand écran, l'accueil ouvre la fiche (`/?produit=…`) et le rangement (`/?nom=…`) dans un `UxVolet`, à côté du stock. `UxEcranProduit` et `UxEcranRangement` servent donc à la fois au volet et aux pages du téléphone : `UxEcran` et `UxEntete` s'adaptent au volet qui les contient.
 
+### Semaine
+
+- `/verification` demande si cinq produits sont toujours là, `/resume` montre la semaine. Les notifications ouvrent ces adresses : ne pas les changer.
+- `app/lib/check.ts` choisit les produits : ceux que personne n'a touchés ni vérifiés depuis le plus longtemps. Les cinq valent pour tout le foyer, sur six jours glissants. `useCheck()` pose les questions.
+- Une réponse écrit `checkedAt` sur chaque lot de la ligne, avec une correction si le compte est faux (`check()` de `useItems()`). « Revenir au précédent » défait les deux par des changements inverses.
+- `movedAt` est l'heure du dernier mouvement, calculée par `StockReader`. Comme `checkedAt`, il peut manquer sur un appareil qui garde d'anciens articles.
+- Le résumé (`app/lib/week.ts`) se calcule sur l'appareil, à partir de ses mouvements. Une correction en moins compte comme une sortie ; un ajout ou une sortie annulés ne comptent pas.
+
 Une page charge ses données par un composable (`app/composables/`). Les types échangés entre `server/` et `app/` sont dans `shared/types/`.
 
 ## Application installée

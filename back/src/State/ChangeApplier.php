@@ -26,7 +26,7 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
  */
 final readonly class ChangeApplier
 {
-    private const array EDITABLE = ['compartment', 'name', 'category', 'frozenOn', 'bestBefore', 'bestBeforeManual', 'weight'];
+    private const array EDITABLE = ['compartment', 'name', 'category', 'frozenOn', 'bestBefore', 'bestBeforeManual', 'weight', 'checkedAt'];
 
     public function __construct(
         private EntityManagerInterface $entityManager,

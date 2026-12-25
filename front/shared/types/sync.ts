@@ -1,5 +1,5 @@
 import type { Freezer } from './household'
-import type { Item, Movement, NewItem, NewMovement } from './item'
+import type { Item, ItemFields, Movement, NewItem, NewMovement } from './item'
 
 /**
  * Un changement fait sur l'appareil, à envoyer au serveur. `id` est un UUID v7 : la réponse le reprend.
@@ -8,7 +8,7 @@ import type { Item, Movement, NewItem, NewMovement } from './item'
 export type Change = { id: string, at: string } & (
   | { kind: 'item.create', item: NewItem }
   /** Seulement les champs modifiés : pour chacun, le dernier modifié gagne. */
-  | { kind: 'item.update', itemId: string, fields: Partial<Omit<NewItem, 'id'>> }
+  | { kind: 'item.update', itemId: string, fields: ItemFields }
   | { kind: 'movement', movement: NewMovement }
 )
 

@@ -1,6 +1,7 @@
 import type { Draft } from '~/lib/draft'
 import { draftChanges, draftOf, toNewItem } from '~/lib/draft'
 import { sameProduct } from '~/lib/scan'
+import type { StockLine } from '~/lib/stock'
 import { uuidv7 } from '~/lib/uuid'
 
 /**
@@ -57,5 +58,23 @@ export function useItems() {
     )
   }
 
-  return { items, load, add, move, moveAll, update }
+  /**
+   * Note que les lots d'une ligne viennent d'être vérifiés, avec les corrections à y apporter, tout ou rien.
+   * `undo` défait les deux.
+   */
+  function check({ lots }: StockLine, corrections: { itemId: string, quantity: number }[]) {
+    const at = new Date().toISOString()
+    const record = (sign: 1 | -1, checkedAt: (lot: Item) => string | null) => save(
+      ...corrections.map(({ itemId, quantity }) => movement(itemId, 'correction', sign * quantity)),
+      ...lots.map((lot): Change => ({ ...now(), kind: 'item.update', itemId: lot.id, fields: { checkedAt: checkedAt(lot) } })),
+    )
+    const saved = record(1, () => at)
+    const undo = async () => {
+      await saved
+      await record(-1, lot => lot.checkedAt ?? null)
+    }
+    return { saved, undo }
+  }
+
+  return { items, load, add, move, moveAll, update, check }
 }

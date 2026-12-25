@@ -139,6 +139,21 @@ final class SynchronizationTest extends ApiTestCase
         self::assertSame('Bonne heure', $answer['items'][0]['name']);
     }
 
+    public function testUneVerificationEstTransmiseEtPeutEtreDefaite(): void
+    {
+        $steaks = $this->createSteaks(6);
+        $cursor = $this->sync($this->dominique)['cursor'];
+
+        $this->sync($this->camille, null, [$this->update($steaks, ['checkedAt' => '2026-12-24T18:30:00.123Z'], '-2 seconds')]);
+        $checkedAt = $this->sync($this->dominique, $cursor)['items'][0]['checkedAt'] ?? null;
+        self::assertIsString($checkedAt);
+        self::assertSame(new \DateTimeImmutable('2026-12-24T18:30:00Z')->getTimestamp(), new \DateTimeImmutable($checkedAt)->getTimestamp());
+
+        $answer = $this->sync($this->camille, null, [$this->update($steaks, ['checkedAt' => null], '-1 second')]);
+        self::assertSame([], $answer['refused']);
+        self::assertNull($answer['items'][0]['checkedAt']);
+    }
+
     /**
      * @param array<string, mixed> $change
      */

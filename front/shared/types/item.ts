@@ -24,10 +24,20 @@ export interface Item {
   photoId: string | null
   /** Code EAN de l'emballage, à 8 ou 13 chiffres. Absent si l'article n'a pas été scanné. */
   barcode: string | null
+  /**
+   * Dernière vérification du stock, date ISO 8601, ou `null`.
+   * Comme `movedAt`, ce champ manque aux articles gardés par une ancienne version de l'appli.
+   */
+  checkedAt?: string | null
+  /** Dernier mouvement, date ISO 8601, ou `null`. */
+  movedAt?: string | null
 }
 
 /** Article à créer, avec un identifiant choisi par l'appareil. Son stock vient ensuite d'un mouvement. */
-export type NewItem = Omit<Item, 'addedBy' | 'quantity' | 'balance' | 'photoId'>
+export type NewItem = Omit<Item, 'addedBy' | 'quantity' | 'balance' | 'photoId' | 'checkedAt' | 'movedAt'>
+
+/** Les champs d'un article qui se modifient. */
+export type ItemFields = Partial<Omit<NewItem, 'id'> & Pick<Item, 'checkedAt'>>
 
 export interface NewMovement {
   id: string

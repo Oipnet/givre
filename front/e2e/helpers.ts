@@ -101,6 +101,8 @@ export async function openWith(page: Page, stock: { name: string, quantity: numb
   // Le serveur refuse une modification qui ne vient pas d'une page de Givre.
   const headers = { origin: new URL(page.url()).origin }
 
+  // Rangés il y a une minute : une correction faite aussitôt passerait pour l'annulation de l'ajout.
+  const occurredAt = new Date(Date.now() - 60_000).toISOString()
   for (const [index, { name, quantity }] of stock.entries()) {
     const item: NewItem = {
       id: uuidv7(),
@@ -113,7 +115,7 @@ export async function openWith(page: Page, stock: { name: string, quantity: numb
       weight: null,
       barcode: null,
     }
-    const entry: NewMovement = { id: uuidv7(), itemId: item.id, type: 'entry', quantity, occurredAt: new Date().toISOString(), device: uuidv7() }
+    const entry: NewMovement = { id: uuidv7(), itemId: item.id, type: 'entry', quantity, occurredAt, device: uuidv7() }
     expect((await page.request.post('/api/items', { headers, data: item })).ok()).toBe(true)
     expect((await page.request.post('/api/movements', { headers, data: entry })).ok()).toBe(true)
   }

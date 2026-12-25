@@ -7,6 +7,8 @@ const { variante = 'principal', type = 'button' } = defineProps<{
   icone?: NomIcone
   type?: 'button' | 'submit'
   desactive?: boolean
+  /** Plus haut, pour répondre d'un pouce devant le congélateur. */
+  grand?: boolean
   /** Avec une destination, le bouton est un lien. `type` et `desactive` sont alors sans effet. */
   vers?: RouteLocationRaw
 }>()
@@ -23,7 +25,7 @@ const CLASSES = {
     :is="vers ? NuxtLink : 'button'"
     v-bind="vers ? { to: vers } : { type, disabled: desactive }"
     class="flex w-full items-center justify-center gap-2.5 rounded-2xl px-4 py-2 text-center font-semibold"
-    :class="[CLASSES[variante], UX_APPUI, UX_FOCUS]"
+    :class="[CLASSES[variante], grand && 'min-h-22! text-2xl!', UX_APPUI, UX_FOCUS]"
   >
     <UxIcone
       v-if="icone"

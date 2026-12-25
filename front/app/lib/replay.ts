@@ -11,7 +11,7 @@ export function replay(items: readonly Item[], changes: readonly Change[], first
   for (const change of changes) {
     if (change.kind === 'item.create') {
       const { item } = change
-      if (!shown.has(item.id)) shown.set(item.id, { ...item, addedBy: firstName, quantity: 0, balance: 0, photoId: null })
+      if (!shown.has(item.id)) shown.set(item.id, { ...item, addedBy: firstName, quantity: 0, balance: 0, photoId: null, checkedAt: null, movedAt: null })
       continue
     }
     const item = shown.get(change.kind === 'movement' ? change.movement.itemId : change.itemId)
@@ -20,8 +20,10 @@ export function replay(items: readonly Item[], changes: readonly Change[], first
       shown.set(item.id, { ...item, ...change.fields })
       continue
     }
-    const balance = item.balance + change.movement.quantity
-    shown.set(item.id, { ...item, balance, quantity: Math.max(0, balance) })
+    const { quantity, occurredAt } = change.movement
+    const balance = item.balance + quantity
+    const movedAt = item.movedAt && Date.parse(item.movedAt) > Date.parse(occurredAt) ? item.movedAt : occurredAt
+    shown.set(item.id, { ...item, balance, quantity: Math.max(0, balance), movedAt })
   }
   return [...shown.values()]
 }
