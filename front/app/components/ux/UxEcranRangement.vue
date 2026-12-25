@@ -45,11 +45,11 @@ const errors = computed(() => checked.value && draft.value ? draftErrors(draft.v
 
 const saving = useSubmission(async () => {
   checked.value = true
-  if (!draft.value || Object.keys(errors.value).length) return
+  if (!draft.value || Object.keys(errors.value).length) return false
 
   await putAway(draft.value)
   emit('range')
-})
+}, { once: true })
 const failure = computed(() => saving.errors.value.message
   || Object.values(saving.errors.value.fields)[0]
   || (Object.keys(errors.value).length ? 'Il reste un champ à corriger.' : ''))

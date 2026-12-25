@@ -24,7 +24,18 @@ function count() {
   counted.value = Math.max(1, line.value.quantity - 1)
 }
 
+/** Le produit suivant prend la place du précédent : un double appui répondrait aussi pour lui, sans qu'on l'ait lu. */
+const SETTLING = 400
+const settling = ref(false)
+let timer: ReturnType<typeof setTimeout> | undefined
+onUnmounted(() => clearTimeout(timer))
+
 function reply(quantity: number) {
+  settling.value = true
+  clearTimeout(timer)
+  timer = setTimeout(() => {
+    settling.value = false
+  }, SETTLING)
   counted.value = undefined
   return saving.submit(() => answer(quantity))
 }
@@ -105,7 +116,10 @@ const subtitle = computed(() => {
           Annuler
         </UxBouton>
       </UxPile>
-      <UxPile v-else-if="line">
+      <UxPile
+        v-else-if="line"
+        :gelee="settling"
+      >
         <UxPile sens="grille">
           <UxBouton
             variante="secondaire"

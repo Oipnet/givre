@@ -125,6 +125,15 @@ test('la date limite se calcule, puis garde la valeur choisie', async ({ page })
   expect(await readItems(page)).toMatchObject([{ frozenOn: '2026-11-30', bestBefore: '2027-01-15', bestBeforeManual: true }])
 })
 
+test('une année tapée avec un chiffre de trop ne bloque pas l’écran', async ({ page }) => {
+  await signUpWithFreezers(page, ['Cuisine'])
+  await page.goto('/ajouter?nom=Glace')
+  await page.getByLabel('Congelé le').focus()
+  await page.keyboard.type('0112' + '20266')
+  await expect(page.getByLabel('Congelé le')).toHaveValue(/^\d{4}-\d{2}-\d{2}$/)
+  await expect(page.getByText(/À finir avant le \d/)).toBeVisible()
+})
+
 test('une réponse perdue ne fait rien compter deux fois', async ({ page }) => {
   await signUpWithFreezers(page, ['Cuisine'])
   await page.goto('/ajouter?nom=Pain&quantite=2')

@@ -87,11 +87,11 @@ const storing = useSubmission(async () => {
   await navigateTo('/', { replace: true })
 })
 
-function takeOut() {
+const leaving = useSubmission(async () => {
   if (!product.value) return
   void takeOutOldest(product.value, quantity.value)
-  return navigateTo('/', { replace: true })
-}
+  await navigateTo('/', { replace: true })
+})
 </script>
 
 <template>
@@ -127,8 +127,8 @@ function takeOut() {
       <UxPile sens="grille">
         <UxBouton
           variante="secondaire"
-          :desactive="!product.quantity"
-          @click="takeOut"
+          :desactive="!product.quantity || leaving.pending.value"
+          @click="leaving.submit()"
         >
           Sortir
         </UxBouton>

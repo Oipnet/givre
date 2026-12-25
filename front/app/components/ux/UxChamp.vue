@@ -12,6 +12,8 @@ const { type = 'text' } = defineProps<{
 
 const valeur = defineModel<string>({ default: '' })
 
+/** Sans maximum, le navigateur accepte une année à cinq ou six chiffres, qu'aucun calcul de date ne comprend. */
+const DERNIER_JOUR = '9999-12-31'
 const id = useId()
 </script>
 
@@ -26,6 +28,7 @@ const id = useId()
       :id="id"
       v-model="valeur"
       :type="type"
+      :max="type === 'date' ? DERNIER_JOUR : undefined"
       :disabled="desactive"
       :aria-invalid="!!erreur"
       :aria-describedby="erreur || aide ? `${id}-note` : undefined"

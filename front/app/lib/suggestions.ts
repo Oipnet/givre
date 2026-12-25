@@ -30,7 +30,8 @@ export interface Suggestion {
   barcode?: string
 }
 
-const UNITS = /^(?:g|gr|kg|ml|cl|l|litres?|grammes?|kilos?)(?=\W|$)/i
+/** `\b` et `\W` prennent une lettre accentuée pour une fin de mot : « 2 gâteaux » pèserait deux grammes. */
+const UNITS = /^(?:g|gr|kg|ml|cl|l|litres?|grammes?|kilos?)(?![\p{L}\p{N}])/iu
 
 /**
  * Lit un nombre écrit devant le nom : « 6 steaks » ou « 6 x steaks » demande six unités.
