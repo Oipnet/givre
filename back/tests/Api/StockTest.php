@@ -49,7 +49,16 @@ final class StockTest extends ApiTestCase
             'quantity' => 0,
             'balance' => 0,
             'photoId' => null,
+            'barcode' => null,
         ], $item);
+    }
+
+    public function testUnArticleScanneGardeSonCodeBarres(): void
+    {
+        self::assertSame('3017620422003', $this->createItem(['barcode' => '3017620422003'])['barcode']);
+
+        $this->postItem(['barcode' => '3017620422003/../autre']);
+        self::assertResponseStatusCodeSame(422);
     }
 
     public function testLeStockEstLaSommeDesEntreesSortiesEtCorrections(): void

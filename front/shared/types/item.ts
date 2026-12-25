@@ -22,6 +22,8 @@ export interface Item {
   balance: number
   /** Absent sans photo. Il change quand la photo est remplacée. */
   photoId: string | null
+  /** Code EAN de l'emballage, à 8 ou 13 chiffres. Absent si l'article n'a pas été scanné. */
+  barcode: string | null
 }
 
 /** Article à créer, avec un identifiant choisi par l'appareil. Son stock vient ensuite d'un mouvement. */

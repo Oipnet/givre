@@ -22,6 +22,7 @@ const item = (name: string, compartmentId: string, quantity = 1, category = gues
   quantity,
   balance: quantity,
   photoId: null,
+  barcode: null,
 })
 
 describe('describeProduct', () => {

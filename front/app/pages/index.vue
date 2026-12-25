@@ -391,6 +391,8 @@ watch(searching, (open) => {
     >
       <UxBarreAction
         v-model="query"
+        scan
+        @scanner="navigateTo('/scanner')"
         @ecrire="search"
         @valider="writing && choose(asked.name)"
       />

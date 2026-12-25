@@ -54,6 +54,15 @@ Une page qui montre un foyer porte `middleware: 'household'` : sans foyer, l'ass
 L'ajout passe par la recherche de l'accueil (`/?q=…`), puis par `/ajouter?nom=…`. La recherche reste dans `pages/index.vue` : changer de page fermerait le clavier de l'iPhone. `app/lib/suggestions.ts` devine la catégorie et l'emplacement, `app/lib/draft.ts` décrit le produit en cours d'ajout. « 6 steaks » dans le champ range six unités : `readQuantity()` sépare le nombre du nom.
 La même recherche répond à « est-ce qu'on en a ? » : `app/lib/search.ts` choisit les lignes, les filtres et la phrase de réponse. Un filtre qui cache le produit cherché ne doit jamais faire répondre « non ».
 
+### Scan
+
+- `/scanner` lit un code (`UxLecteur`), puis propose « Sortir » et « Ranger ». `UxLecteur` prend une liste de `formats`, `qr_code` compris. `createCodeReader()` (`app/utils/code-reader.ts`) utilise `BarcodeDetector` s'il connaît ces formats, sinon ZXing, dont le fichier `.wasm` est servi par Givre et gardé par le service worker.
+- La caméra en direct demande HTTPS, sauf sur `localhost`. Sans elle, `UxLecteur` propose de photographier le code.
+- **La mémoire des produits scannés, ce sont les articles** : le dernier qui porte ce `barcode` donne nom, catégorie, poids et tiroir (`describeScan()`, `app/lib/scan.ts`), sur tous les téléphones du foyer et sans réseau. Il n'y a pas de table à part. Corriger le nom ou la catégorie d'un lot corrige donc aussi les autres lots du même code (`sameProduct()`).
+- Un code est gardé à 8 ou 13 chiffres, clé vérifiée (`readBarcode()`).
+- « Sortir » prend le lot congelé le plus tôt, tous tiroirs confondus, puis le suivant (`planExit()`), alors que « −1 » prend le plus urgent de sa ligne.
+- Un code nouveau passe par `server/api/products/[code].get.ts`, qui interroge Open Food Facts (`server/utils/open-food-facts.ts`) : `GET https://world.openfoodfacts.org/api/v2/product/{code}.json?fields=…`. Champs lus : `status` (1 si le produit existe), `product_name_fr`, `product_name`, `categories_tags`, `product_quantity`, `product_quantity_unit`. Limite annoncée : 15 lectures par minute et par adresse IP, celle du serveur.
+
 ### Hors ligne
 
 L'appli lit et écrit d'abord sur l'appareil, dans IndexedDB (Dexie, `app/lib/local.ts`) ; le serveur suit.
@@ -87,7 +96,7 @@ Une page charge ses données par un composable (`app/composables/`). Les types �
 
 ## Application installée
 
-- `@vite-pwa/nuxt` (bloc `pwa` de `nuxt.config.ts`) écrit le manifeste et le service worker. **Le service worker ne garde que l'appli** : page, scripts, styles, police, icônes. Il ne touche jamais à `/api/` : les données hors ligne vont dans IndexedDB.
+- `@vite-pwa/nuxt` (bloc `pwa` de `nuxt.config.ts`) écrit le manifeste et le service worker. **Le service worker ne garde que l'appli** : page, scripts, styles, police, icônes, lecteur de codes. Il ne touche jamais à `/api/` : les données hors ligne vont dans IndexedDB.
 - Une nouvelle version ne s'applique jamais seule : `useAppUpdate()` l'annonce sur l'accueil, où rien n'est en cours de saisie, et recharge quand la personne touche « Mettre à jour ». Un téléphone peut donc garder un ancien front plusieurs jours : une route de `server/` doit continuer à le servir.
 - Le service worker n'existe pas avec `nuxt dev`, et demande HTTPS, sauf sur `localhost`. Pour l'essayer, voir « Essayer l'appli installée » dans le README.
 - Sur iPhone, l'appli installée ne partage pas les cookies de Safari, où s'ouvrent les liens des emails. `/connexion/lien` propose donc d'y copier le lien, à coller dans l'appli (`UxLienEnvoye`). `isIphoneApp()` et `isIphoneBrowser()` (`app/utils/device.ts`) font la différence.

@@ -22,6 +22,7 @@ const items: Item[] = [{
   quantity: 4,
   balance: 4,
   photoId: null,
+  barcode: null,
 }]
 const responses = {
   '/api/me': { id: 'arnaud', email: 'arnaud@example.com', firstName: 'Arnaud' },

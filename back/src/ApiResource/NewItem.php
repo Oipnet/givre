@@ -36,6 +36,8 @@ final readonly class NewItem
         public bool $bestBeforeManual = false,
         #[Assert\Range(notInRangeMessage: 'Le poids doit être entre {{ min }} et {{ max }} grammes.', min: 1, max: 100_000)]
         public ?int $weight = null,
+        #[Assert\Regex('/^(\d{8}|\d{13})$/D', message: 'Ce code-barres n’est pas valable.')]
+        public ?string $barcode = null,
     ) {
     }
 }

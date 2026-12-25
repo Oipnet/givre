@@ -10,7 +10,7 @@ const camille = { id: 'camille', email: 'camille@example.com', firstName: 'Camil
 const home = { id: 'maison', name: 'La maison' }
 
 const newItem = (id: string): NewItem =>
-  ({ id, compartmentId: 'haut', name: id, category: 'other', frozenOn: '2026-12-24', bestBefore: '2027-03-24', bestBeforeManual: false, weight: null })
+  ({ id, compartmentId: 'haut', name: id, category: 'other', frozenOn: '2026-12-24', bestBefore: '2027-03-24', bestBeforeManual: false, weight: null, barcode: null })
 const item = (id: string, balance: number): Item => ({ ...newItem(id), addedBy: 'Camille', quantity: Math.max(0, balance), balance, photoId: null })
 const exit = (id: string, itemId = 'Steaks'): Change =>
   ({ id, at, kind: 'movement', movement: { id, itemId, type: 'exit', quantity: -1, occurredAt: at, device: 'd' } })

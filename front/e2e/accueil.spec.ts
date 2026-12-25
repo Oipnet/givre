@@ -43,6 +43,7 @@ test('l’accueil montre ce que contient chaque tiroir', async ({ page }) => {
     quantity,
     balance: quantity,
     photoId: null,
+    barcode: null,
   })
   await page.clock.setFixedTime('2026-12-24T18:00:00+01:00')
   await answerSync(page, {
