@@ -7,6 +7,7 @@ const IPHONE = [
   { icone: 'partager', titre: 'Dans Safari, touchez Partager', detail: 'Il est parfois dans le menu «\u00A0…\u00A0», à côté de l’adresse.' },
   { icone: 'plus', titre: 'Choisissez «\u00A0Sur l’écran d’accueil\u00A0», puis «\u00A0Ajouter\u00A0»', detail: 'Faites défiler la liste si vous ne le voyez pas.' },
   { icone: 'ecranAccueil', titre: 'Ouvrez Givre depuis sa nouvelle icône', detail: 'Elle vous demandera de vous connecter une fois.' },
+  { icone: 'cloche', titre: 'Dans «\u00A0Notre foyer\u00A0», activez les notifications', detail: 'L’iPhone n’en envoie qu’aux applis installées.' },
 ] as const
 
 const AUTRES = [

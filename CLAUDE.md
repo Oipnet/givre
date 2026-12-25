@@ -110,7 +110,18 @@ Une page charge ses données par un composable (`app/composables/`). Les types �
 - Une nouvelle version ne s'applique jamais seule : `useAppUpdate()` l'annonce sur l'accueil, où rien n'est en cours de saisie, et recharge quand la personne touche « Mettre à jour ». Un téléphone peut donc garder un ancien front plusieurs jours : une route de `server/` doit continuer à le servir.
 - Le service worker n'existe pas avec `nuxt dev`, et demande HTTPS, sauf sur `localhost`. Pour l'essayer, voir « Essayer l'appli installée » dans le README.
 - Sur iPhone, l'appli installée ne partage pas les cookies de Safari, où s'ouvrent les liens des emails. `/connexion/lien` propose donc d'y copier le lien, à coller dans l'appli (`UxLienEnvoye`). `isIphoneApp()` et `isIphoneBrowser()` (`app/utils/device.ts`) font la différence.
+- Le service worker s'écrit dans `front/service-worker/sw.ts`.
 - Les PNG de `public/icones/` sont des rendus de `givre.svg` : les refaire si le dessin change.
+
+## Notifications
+
+- Chaque membre a un rappel de chaque type (`Reminder`, `ReminderType`), créé avec lui. `nextAt` est l'heure du prochain envoi, calculée dans le fuseau de la personne (`User::getTimeZone()`), et vide si le rappel est désactivé.
+- Le service `reminders` de `compose.yaml` lance `app:reminders:send` chaque minute. L'envoi suivant est prévu avant d'envoyer : une panne fait perdre un rappel, jamais le répéter.
+- **Le texte d'un type est une classe qui implémente `ReminderContent`**, trouvée par Symfony. `compose()` rend `null` s'il n'y a rien à dire, et rien n'est envoyé. Un type sans classe n'est jamais envoyé.
+- « À finir » suit la même règle que le filtre de l'accueil : `SOON_DAYS` existe dans `app/lib/stock.ts` et dans `ToFinishContent`.
+- `PushSender` écrit aux seuls services d'envoi des navigateurs, listés dans `NewPushSubscription`, et supprime un abonnement expiré (404 ou 410).
+- `useNotifications()` abonne l'appareil au toucher d'un bouton de « Notre foyer », jamais à l'ouverture, puis renvoie l'abonnement et le fuseau à chaque ouverture.
+- Sans clés VAPID (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`), l'appli marche sans notifications. Les tests créent les leurs.
 
 ## Règles du back
 

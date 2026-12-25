@@ -44,6 +44,7 @@ export function useAccount() {
   async function logout() {
     await $fetch('/api/auth/logout', { method: 'POST' })
     signedOut.value = true
+    await useNotifications().forget().catch(() => {})
     await store.clear()
     takeReturnAddress(localStorage)
     // Rien d'un compte ne doit rester pour le suivant.

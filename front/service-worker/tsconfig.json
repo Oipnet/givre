@@ -1,0 +1,9 @@
+{
+  "extends": "../.nuxt/tsconfig.shared.json",
+  "compilerOptions": {
+    "lib": ["ESNext", "WebWorker"],
+    "types": []
+  },
+  "include": ["./*.ts"],
+  "exclude": []
+}

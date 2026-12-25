@@ -12,6 +12,20 @@ services:
       database:
         condition: service_healthy
 
+  # Envoie les notifications dont l'heure est venue, une fois par minute.
+  reminders:
+    build:
+      context: ./back
+    command: ['sh', '-c', 'while true; do php bin/console app:reminders:send; sleep 60; done']
+    # Sans lui, « sh » ignorerait la demande d'arrêt.
+    init: true
+    healthcheck:
+      disable: true
+    depends_on:
+      # Il installe les dépendances et passe les migrations.
+      app:
+        condition: service_healthy
+
   front:
     build:
       context: ./front

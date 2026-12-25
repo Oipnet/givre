@@ -10,6 +10,8 @@ use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Link;
 use App\Repository\MemberRepository;
 use App\Security\HouseholdOwnerVoter;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\Types\UuidType;
 use Symfony\Component\Serializer\Attribute\Groups;
@@ -39,6 +41,14 @@ class Member implements HouseholdOwned
     #[Groups(['member:read'])]
     private Uuid $id;
 
+    /**
+     * Un rappel de chaque type, dès l'arrivée dans le foyer.
+     *
+     * @var Collection<int, Reminder>
+     */
+    #[ORM\OneToMany(targetEntity: Reminder::class, mappedBy: 'member', cascade: ['persist'])]
+    private Collection $reminders;
+
     public function __construct(
         #[ORM\ManyToOne(inversedBy: 'members')]
         #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
@@ -51,6 +61,7 @@ class Member implements HouseholdOwned
         private MemberRole $role,
     ) {
         $this->id = Uuid::v7();
+        $this->reminders = new ArrayCollection(array_map(fn (ReminderType $type) => new Reminder($this, $type), ReminderType::cases()));
     }
 
     public static function getHouseholdPath(): array
@@ -76,6 +87,14 @@ class Member implements HouseholdOwned
     public function getRole(): MemberRole
     {
         return $this->role;
+    }
+
+    /**
+     * @return Collection<int, Reminder>
+     */
+    public function getReminders(): Collection
+    {
+        return $this->reminders;
     }
 
     /**

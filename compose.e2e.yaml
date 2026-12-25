@@ -4,6 +4,9 @@ services:
     # Les tests passent en HTTP : le port 443 de la machine peut être déjà pris.
     ports: !override
       - '80:80'
+    environment:
+      # Playwright crée un compte par parcours, tous depuis la même adresse.
+      AUTH_CLIENT_LIMIT: 1000
 
   # Pour lire les emails envoyés.
   mailpit:
