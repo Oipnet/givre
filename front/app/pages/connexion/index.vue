@@ -9,7 +9,7 @@ const invitation = readInvitation(useRoute().hash)
 const { signedIn } = useAccount()
 const { waiting } = useSync()
 const { data } = useLocal()
-const unsent = computed(() => describeUnsent(waiting.value, data.value.sentences.length))
+const unsent = computed(() => describeUnsent(waiting.value, data.value.sentences.length, data.value.photos.length))
 
 const email = ref('')
 const password = ref('')

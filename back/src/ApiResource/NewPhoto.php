@@ -8,9 +8,9 @@ use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 /**
- * Photo à enregistrer, à la place de la précédente. Le navigateur l'a déjà réduite et débarrassée de ses métadonnées.
+ * Une photo, pour un article ou à lire par Claude. Le navigateur l'a déjà réduite et débarrassée de ses métadonnées.
  */
-final readonly class NewItemPhoto
+final readonly class NewPhoto
 {
     /**
      * Un tiers de plus que l'image, à cause du base64.

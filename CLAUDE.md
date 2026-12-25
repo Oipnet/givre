@@ -71,6 +71,16 @@ La même recherche répond à « est-ce qu'on en a ? » : `app/lib/search.ts` ch
 - Sans réseau, la phrase va dans la table `sentences` de l'appareil et sur l'accueil (`UxPhraseEnAttente`). `readKept()` l'analyse après une synchronisation réussie ; la personne vérifie toujours avant de ranger.
 - Aucun test n'appelle Claude : `answerDictation()` et `fakeSpeech()` (`e2e/helpers.ts`), `FakeClaude` côté Symfony.
 
+### Ajout par photo
+
+- `/photo` sur téléphone, à côté du scan (`UxModesCamera`), `/?photo` dans le volet sur grand écran, où l'on dépose une image : `UxEcranPhoto` photographie ses courses ou un tiroir, montre les produits reconnus, puis range tout en une fois, avec « Annuler ». Rien n'est enregistré avant ce bouton. Les règles sont dans `app/lib/photo.ts`.
+- **Givre ne garde pas la photo.** L'appareil la réduit (`READING_SIDE`, assez grand pour lire les étiquettes), ce qui retire ses métadonnées, le serveur la passe à Claude sans l'enregistrer, et l'appareil l'oublie au rangement.
+- Un produit que la photo ne permet pas de nommer est montré en premier, et n'est pas rangé sans nom. « Il y en a déjà 4 » évite de compter deux fois un tiroir photographié.
+- `freezable` à `false` met un produit dans « Pas au congélateur », sauf si le foyer l'a déjà congelé (`goesToFreezer()`).
+- Sans réseau, la photo va dans la table `photos` de l'appareil et sur l'accueil (`UxPhotoEnAttente`, puis `/photo?gardee=…` ou `/?photo=…`). `readKept()` de `usePhotos()` la lit après une synchronisation réussie, et attend cinq minutes après une panne ; la personne vérifie toujours avant de ranger.
+- `useCamera()` ouvre la caméra pour le scan et pour la photo.
+- Aucun test n'appelle Claude : `answerPhotos()` (`e2e/helpers.ts`), `FakeClaude` côté Symfony.
+
 ### Idées de repas
 
 - `/repas` sur téléphone (`?idee=…` pour une recette), `/?repas` dans le volet sur grand écran : `UxEcranRepas` attend, montre trois idées, puis une recette et ce qu'elle sort du stock, en une fois et avec « Annuler ». Rien ne sort avant ce bouton.
@@ -166,6 +176,7 @@ Une page charge ses données par un composable (`app/composables/`). Les types �
 - Un changement incorrect est rendu dans `refused`, jamais par une erreur HTTP : elle bloquerait la file de l'appareil. Une date enregistrée porte donc `#[PlausibleDate]` (1900 à 2200) : au-delà, PostgreSQL la refuse ou Doctrine ne sait plus la relire. De même, `toJson()` (`server/utils/symfony.ts`) répare un emoji coupé en deux, que PHP ne sait pas lire.
 - Un article ne change pas de foyer, même pour une personne membre des deux.
 - **Dictée** : `POST /households/{householdId}/dictations` transforme une phrase en produits, sans rien enregistrer. `SentenceReader` (`src/Dictation/`) interroge Claude par `ClaudeClient` (`src/Claude/`) avec un schéma JSON, puis vérifie chaque champ. Il n'envoie que la phrase et les congélateurs avec leurs emplacements : ni nom, ni email. Sans `ANTHROPIC_API_KEY`, la réponse est 503 et l'appli propose la saisie à la main. Limite : 60 phrases par heure et par personne.
+- **Lecture d'une photo** : `POST /households/{householdId}/photo-readings`, sur le même modèle (`PhotoReader`, `src/Vision/`). Claude ne reçoit que la photo, qui n'est jamais enregistrée. Sans produit reconnu, la réponse est 422. Limite : 30 photos par heure et par personne.
 - **Idées de repas** : `POST /households/{householdId}/meal-ideas`, sur le même modèle (`MealFinder`, `src/Meal/`). Claude ne reçoit que les produits, leurs quantités et leurs jours restants, le nombre de personnes et l'envie. « Sans viande » retire la viande et la volaille de la liste avant l'appel. Une idée incomplète est écartée. Limite : 30 demandes par heure et par personne.
 - `max_execution_time` (`docker/php.ini`) compte aussi l'attente du réseau avec FrankenPHP : il doit dépasser le plus long délai donné à Claude.
 - `RevisionListener` numérote tout changement d'un article ou d'un mouvement enregistré par Doctrine. Une écriture en SQL ou en DQL lui échappe : appeler alors `RevisionLog::record()`, sinon les autres appareils ne la voient pas.

@@ -4,10 +4,12 @@ import type { Account } from '../../shared/types/account'
 import type { Freezer, Household } from '../../shared/types/household'
 import type { Item, Movement } from '../../shared/types/item'
 import type { LabelFormat } from '../../shared/types/label'
+import type { SeenProduct } from '../../shared/types/photo'
 import type { ShoppingLine } from '../../shared/types/shopping'
 import type { Change, SyncNotice } from '../../shared/types/sync'
 import type { SavedSentence } from './dictation'
 import type { KeptMeals } from './meals'
+import type { SavedPhoto } from './photo'
 import { latestMovements, replay, replayLabelFormats, replayShopping } from './replay'
 import type { SyncStore } from './sync'
 
@@ -31,6 +33,8 @@ export interface LocalData {
   notices: Notice[]
   /** Phrases dictées à analyser ou à vérifier, la plus ancienne en premier. Elles restent là aussi. */
   sentences: SavedSentence[]
+  /** Photos à lire ou à vérifier, de même. */
+  photos: SavedPhoto[]
   /** Les dernières idées de repas reçues. */
   meals?: KeptMeals
 }
@@ -56,6 +60,7 @@ interface Snapshot {
   queue: Change[]
   notices: Notice[]
   sentences: SavedSentence[]
+  photos: SavedPhoto[]
   meals?: KeptMeals
 }
 
@@ -71,6 +76,7 @@ class Database extends Dexie {
   declare sentences: EntityTable<SavedSentence, 'id'>
   /** Une seule ligne. */
   declare meals: EntityTable<KeptMeals, 'key'>
+  declare photos: EntityTable<SavedPhoto, 'id'>
 
   constructor(name: string) {
     super(name)
@@ -83,6 +89,7 @@ class Database extends Dexie {
     })
     this.version(2).stores({ sentences: 'id' })
     this.version(3).stores({ meals: 'key' })
+    this.version(4).stores({ photos: 'id' })
   }
 }
 
@@ -93,12 +100,12 @@ class Database extends Dexie {
  * Un changement est visible dans `data` tout de suite, avant son écriture : un deuxième appui rapide voit le premier.
  */
 export class LocalStore {
-  data: LocalData = { queue: [], notices: [], sentences: [] }
+  data: LocalData = { queue: [], notices: [], sentences: [], photos: [] }
 
   private readonly db: Database
   /** Prévient les autres onglets, qui partagent la même base. */
   private readonly channel: BroadcastChannel
-  private snapshot: Snapshot = { session: NO_SESSION, items: [], queue: [], notices: [], sentences: [] }
+  private snapshot: Snapshot = { session: NO_SESSION, items: [], queue: [], notices: [], sentences: [], photos: [] }
   /** Changements faits ici et absents de `snapshot`. `saved` devient vrai une fois écrits. */
   private readonly recent = new Map<string, { change: Change, saved: boolean }>()
   private reads = 0
@@ -115,13 +122,14 @@ export class LocalStore {
     const read = ++this.reads
     const saved = [...this.recent.values()].filter(({ saved }) => saved)
     const { db } = this
-    const snapshot = await db.transaction('r', [db.session, db.items, db.queue, db.notices, db.sentences, db.meals], async (): Promise<Snapshot> => ({
+    const snapshot = await db.transaction('r', [db.session, db.items, db.queue, db.notices, db.sentences, db.photos, db.meals], async (): Promise<Snapshot> => ({
       session: await db.session.get('session') ?? NO_SESSION,
       items: await db.items.toArray(),
       queue: (await db.queue.orderBy('order').toArray()).map(withoutOrder),
       notices: await db.notices.toArray(),
       // Un UUID v7 commence par son heure de création.
       sentences: await db.sentences.orderBy('id').toArray(),
+      photos: await db.photos.orderBy('id').toArray(),
       meals: await db.meals.get('last'),
     }))
     // Une lecture plus récente est déjà affichée.
@@ -134,11 +142,11 @@ export class LocalStore {
   }
 
   private show() {
-    const { session, items, queue: stored, notices, sentences, meals } = this.snapshot
+    const { session, items, queue: stored, notices, sentences, photos, meals } = this.snapshot
     const known = new Set(stored.map(({ id }) => id))
     const queue = [...stored, ...[...this.recent.values()].map(({ change }) => change).filter(({ id }) => !known.has(id))]
 
-    this.data = { queue, notices, sentences }
+    this.data = { queue, notices, sentences, photos }
     if (session.account && !session.expired) {
       this.data.account = session.account
       this.data.household = session.household
@@ -189,11 +197,12 @@ export class LocalStore {
 
       const lost = countChanges(await db.queue.toArray())
       const sentences = await db.sentences.count()
+      const photos = await db.photos.count()
       await this.erase()
       await db.session.put({ ...NO_SESSION, account: session.account, expired: session.expired, household })
-      if (lost + sentences && session.household) {
-        const plural = lost + sentences > 1
-        await db.notices.put({ id: session.household.id, message: `Vous n’êtes plus dans le foyer « ${session.household.name} » : ${describeUnsent(lost, sentences)} n’${plural ? 'ont' : 'a'} pas été envoyée${plural ? 's' : ''}.` })
+      if (lost + sentences + photos && session.household) {
+        const plural = lost + sentences + photos > 1
+        await db.notices.put({ id: session.household.id, message: `Vous n’êtes plus dans le foyer « ${session.household.name} » : ${describeUnsent(lost, sentences, photos)} n’${plural ? 'ont' : 'a'} pas été envoyée${plural ? 's' : ''}.` })
       }
     })
     await this.written()
@@ -283,6 +292,23 @@ export class LocalStore {
     await this.written()
   }
 
+  /** Garde une photo à lire, ou remet une photo retirée, telle qu'elle était. */
+  async keepPhoto(photo: SavedPhoto): Promise<void> {
+    await this.db.photos.put(photo)
+    await this.written()
+  }
+
+  /** Note les produits reconnus, sauf si la photo a été retirée entre-temps. */
+  async answerPhoto(id: string, products: SeenProduct[]): Promise<void> {
+    await this.db.photos.update(id, { products })
+    await this.written()
+  }
+
+  async removePhoto(id: string): Promise<void> {
+    await this.db.photos.delete(id)
+    await this.written()
+  }
+
   /** Garde les dernières idées de repas, à la place des précédentes. */
   async keepMeals(meals: KeptMeals): Promise<void> {
     await this.db.meals.put(meals)
@@ -349,10 +375,15 @@ export function countChanges(changes: readonly Change[]): number {
 
 export const modifications = (count: number) => `${count} modification${count > 1 ? 's' : ''}`
 
-/** Ce qui serait perdu en effaçant l'appareil : « 2 modifications et 1 phrase dictée ». Vide s'il n'y a rien. */
-export function describeUnsent(changes: number, sentences: number): string {
-  return [changes && modifications(changes), sentences && `${sentences} phrase${sentences > 1 ? 's' : ''} dictée${sentences > 1 ? 's' : ''}`]
-    .filter(Boolean).join(' et ')
+/** Ce qui serait perdu en effaçant l'appareil : « 2 modifications, 1 phrase dictée et 1 photo ». Vide s'il n'y a rien. */
+export function describeUnsent(changes: number, sentences: number, photos: number): string {
+  const plural = (count: number) => count > 1 ? 's' : ''
+  const parts = [
+    changes && modifications(changes),
+    sentences && `${sentences} phrase${plural(sentences)} dictée${plural(sentences)}`,
+    photos && `${photos} photo${plural(photos)}`,
+  ].filter(part => part !== 0)
+  return [parts.slice(0, -1).join(', '), ...parts.slice(-1)].filter(Boolean).join(' et ')
 }
 
 /** Ce qu'a donné la dernière synchronisation. `slow` : l'envoi en cours dure. */

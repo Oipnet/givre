@@ -6,13 +6,13 @@ namespace App\State;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
-use App\ApiResource\NewItemPhoto;
+use App\ApiResource\NewPhoto;
 use App\Entity\Item;
 use App\Entity\Photo;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
- * @implements ProcessorInterface<NewItemPhoto, null>
+ * @implements ProcessorInterface<NewPhoto, null>
  */
 final readonly class SaveItemPhotoProcessor implements ProcessorInterface
 {

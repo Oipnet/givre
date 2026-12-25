@@ -13,8 +13,8 @@ import { placeName, readQuantity, suggestProducts, writtenProduct } from '~/lib/
 /**
  * Les congélateurs, comme si on ouvrait la porte : leurs tiroirs et ce qu'ils contiennent.
  * Sur téléphone, celui de l'onglet choisi ; sur grand écran, tous côte à côte.
- * Sur grand écran, la fiche (`/?produit=…`), le rangement (`/?nom=…`), la dictée (`/?dictee`), les idées de repas (`/?repas`)
- * et la liste de courses (`/?courses`) s'ouvrent dans un volet, à côté du stock.
+ * Sur grand écran, la fiche (`/?produit=…`), le rangement (`/?nom=…`), la dictée (`/?dictee`), l'ajout par photo
+ * (`/?photo`), les idées de repas (`/?repas`) et la liste de courses (`/?courses`) s'ouvrent dans un volet, à côté du stock.
  * La recherche (`/?q=…`) n'est pas une autre page :
  * le champ du bas reste en place, sinon le clavier de l'iPhone se fermerait à l'ouverture.
  */
@@ -27,6 +27,7 @@ const { items, load } = useItems()
 const { connection, waiting, sync } = useSync()
 const { data, store } = useLocal()
 const { sentences, forget } = useDictation()
+const { photos, forget: forgetPhoto } = usePhotos()
 
 const loading = useSubmission(load)
 onMounted(() => household.value && loading.submit())
@@ -57,8 +58,8 @@ const rooms = computed(() => {
   }))
 })
 
-/** Se déconnecter efface les données de l'appareil : s'il reste des modifications ou des phrases, la personne doit le savoir. */
-const unsent = computed(() => describeUnsent(waiting.value, sentences.value.length))
+/** Se déconnecter efface les données de l'appareil : s'il reste des modifications, des phrases ou des photos, la personne doit le savoir. */
+const unsent = computed(() => describeUnsent(waiting.value, sentences.value.length, photos.value.length))
 const leaveAnyway = ref(false)
 const leaving = useSubmission(async () => {
   if (unsent.value && !leaveAnyway.value) {
@@ -130,7 +131,7 @@ const searchState = () => searching.value
 
 const wide = useWideScreen()
 /**
- * Ce que montre le volet : la fiche d'un produit, un produit à ranger, la dictée d'une phrase, nouvelle (vide) ou gardée,
+ * Ce que montre le volet : la fiche d'un produit, un produit à ranger, la dictée d'une phrase ou une photo, nouvelle (vide) ou gardée,
  * les idées de repas, toutes (vide) ou une seule, ou la liste de courses (`ranger` pour ranger le panier).
  */
 const sheet = computed(() => ({
@@ -138,22 +139,25 @@ const sheet = computed(() => ({
   name: String(route.query.nom ?? ''),
   quantity: Number(route.query.quantite) || undefined,
   sentence: route.query.dictee === undefined ? undefined : String(route.query.dictee ?? ''),
+  photo: route.query.photo === undefined ? undefined : String(route.query.photo ?? ''),
   meal: route.query.repas === undefined ? undefined : String(route.query.repas ?? ''),
   shopping: route.query.courses === undefined ? undefined : String(route.query.courses ?? ''),
 }))
-const sheetOpen = computed(() => sheet.value.product !== '' || sheet.value.name !== '' || sheet.value.sentence !== undefined || sheet.value.meal !== undefined || sheet.value.shopping !== undefined)
+const sheetOpen = computed(() => sheet.value.product !== '' || sheet.value.name !== '' || sheet.value.sentence !== undefined || sheet.value.photo !== undefined || sheet.value.meal !== undefined || sheet.value.shopping !== undefined)
 const sheetKind = computed(() => {
-  const { product, name, quantity, sentence, meal } = sheet.value
+  const { product, name, quantity, sentence, photo, meal } = sheet.value
   if (product) return { key: product, label: 'Fiche du produit' }
   if (name) return { key: `${quantity ?? 1} ${name}`, label: 'Produit à ranger' }
   if (sentence !== undefined) return { key: `dictee-${sentence}`, label: 'Dictée' }
+  if (photo !== undefined) return { key: `photo-${photo}`, label: 'Ajout par photo' }
   return meal === undefined ? { key: 'courses', label: 'Liste de courses' } : { key: 'repas', label: 'Idées de repas' }
 })
 const closeSheet = () => navigateTo({ query: searchState() }, { replace: true })
 
-function pageOf({ product, name, quantity, sentence, meal, shopping }: typeof sheet.value): RouteLocationRaw {
+function pageOf({ product, name, quantity, sentence, photo, meal, shopping }: typeof sheet.value): RouteLocationRaw {
   if (product) return `/produits/${product}`
   if (sentence !== undefined) return { path: '/dicter', query: { phrase: sentence || undefined } }
+  if (photo !== undefined) return { path: '/photo', query: { gardee: photo || undefined } }
   if (meal !== undefined) return { path: '/repas', query: { idee: meal || undefined } }
   if (shopping !== undefined) return { path: '/courses', query: shopping ? { ranger: null } : {} }
   return { path: '/ajouter', query: { nom: name, quantite: quantity } }
@@ -161,15 +165,15 @@ function pageOf({ product, name, quantity, sentence, meal, shopping }: typeof sh
 
 async function show(next: Partial<typeof sheet.value>) {
   await opening
-  const { product = '', name = '', quantity, sentence, meal, shopping } = next
+  const { product = '', name = '', quantity, sentence, photo, meal, shopping } = next
   if (wide.value) {
     // Passer d'un produit à l'autre n'allonge pas l'historique : le retour ferme le volet.
-    const query = { ...searchState(), produit: product || undefined, nom: name || undefined, quantite: quantity, dictee: sentence, repas: meal, courses: shopping }
+    const query = { ...searchState(), produit: product || undefined, nom: name || undefined, quantite: quantity, dictee: sentence, photo, repas: meal, courses: shopping }
     return navigateTo({ query }, { replace: sheetOpen.value })
   }
   // Le retour retrouve la recherche telle quelle.
   if (searching.value) await navigateTo({ query: searchState() }, { replace: true })
-  await navigateTo(pageOf({ product, name, quantity, sentence, meal, shopping }))
+  await navigateTo(pageOf({ product, name, quantity, sentence, photo, meal, shopping }))
 }
 
 // Fenêtre rétrécie, ou adresse ouverte sur un téléphone : pas de place pour le volet, la page le remplace.
@@ -254,7 +258,9 @@ watch(searching, (open) => {
               v-model="query"
               entete
               dictee
+              photo
               @dicter="show({ sentence: '' })"
+              @photographier="show({ photo: '' })"
               @ecrire="searchFromHeader"
               @valider="writing && choose(asked.name)"
             />
@@ -291,6 +297,13 @@ watch(searching, (open) => {
         :phrase="sentence"
         @ouvrir="show({ sentence: sentence.id })"
         @supprimer="forget(sentence)"
+      />
+      <UxPhotoEnAttente
+        v-for="photo in photos"
+        :key="photo.id"
+        :photo="photo"
+        @ouvrir="show({ photo: photo.id })"
+        @supprimer="forgetPhoto(photo)"
       />
     </template>
     <template v-if="searching">
@@ -430,6 +443,12 @@ watch(searching, (open) => {
           v-else-if="sheet.sentence !== undefined"
           :phrase="sheet.sentence"
           @fini="closeSearch"
+        />
+        <UxEcranPhoto
+          v-else-if="sheet.photo !== undefined"
+          :gardee="sheet.photo"
+          @fini="closeSearch"
+          @ecrire="navigateTo({ query: { q: '' } }, { replace: true })"
         />
         <UxEcranRepas
           v-else-if="sheet.meal !== undefined"

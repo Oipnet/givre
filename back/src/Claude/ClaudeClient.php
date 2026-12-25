@@ -32,17 +32,24 @@ final readonly class ClaudeClient
     /**
      * @param array<string, mixed> $schema  schéma JSON de la réponse
      * @param int                  $timeout en secondes
+     * @param string|null          $photo   image JPEG en base64, sur laquelle porte la question
      *
      * @return array<mixed>
      *
      * @throws ClaudeUnavailable
      * @throws UnreadableAnswer
      */
-    public function ask(string $instructions, string $question, array $schema, int $timeout): array
+    public function ask(string $instructions, string $question, array $schema, int $timeout, ?string $photo = null): array
     {
         if ('' === $this->apiKey) {
             throw new ClaudeUnavailable('ANTHROPIC_API_KEY n\'est pas renseignée.');
         }
+
+        // L'image se place avant la question.
+        $content = null === $photo ? $question : [
+            ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => 'image/jpeg', 'data' => $photo]],
+            ['type' => 'text', 'text' => $question],
+        ];
 
         try {
             $answer = $this->httpClient->request('POST', self::URL, [
@@ -52,7 +59,7 @@ final readonly class ClaudeClient
                     // Compte aussi la réflexion du modèle.
                     'max_tokens' => 8000,
                     'system' => $instructions,
-                    'messages' => [['role' => 'user', 'content' => $question]],
+                    'messages' => [['role' => 'user', 'content' => $content]],
                     'output_config' => ['effort' => 'low', 'format' => ['type' => 'json_schema', 'schema' => $schema]],
                 ],
                 'max_duration' => $timeout,

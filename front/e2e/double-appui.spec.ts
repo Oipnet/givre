@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { aim, setCamera } from './camera'
-import { answerDictation, answerMeals, fakeSpeech, openWith, readItems } from './helpers'
+import { answerDictation, answerMeals, answerPhotos, fakeSpeech, openWith, readItems } from './helpers'
 
 /** Avec des gants ou les mains froides, un appui en vaut souvent deux : le deuxième ne doit rien compter de plus. */
 
@@ -72,6 +72,21 @@ test('une phrase dictée ne sort ses produits qu’une fois', async ({ page }) =
   await tapTwice(page, 'Tout sortir', 40)
   await expect(page).toHaveURL('/')
   expect(await readStock(page)).toEqual({ Pain: 4 })
+})
+
+test('une photo n’est lue et rangée qu’une fois', async ({ page }) => {
+  await setCamera(page)
+  const images = await answerPhotos(page, [{ name: 'Pain', quantity: 2 }])
+  await openWith(page, [{ name: 'Pain', quantity: 6 }])
+  await aim(page)
+  await page.goto('/photo')
+  await slowDown(page)
+  await tapTwice(page, 'Prendre la photo', 90)
+  await expect(button(page, 'Ranger 2 produits')).toBeVisible()
+  await tapTwice(page, 'Ranger 2 produits', 40)
+  await expect(page).toHaveURL('/')
+  await expect(drawer(page)).toContainText(/8\s*Pain/)
+  expect(images).toHaveLength(1)
 })
 
 test('le deuxième appui n’ouvre pas la recherche, qui retirerait « Annuler »', async ({ page }) => {

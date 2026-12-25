@@ -1,6 +1,7 @@
 import type { APIRequestContext, Page } from '@playwright/test'
 import type { DictatedProduct } from '../shared/types/dictation'
 import type { Item, NewItem, NewMovement } from '../shared/types/item'
+import type { SeenProduct } from '../shared/types/photo'
 import type { MealIdea, MealRequest } from '../shared/types/meal'
 import type { Change, SyncRequest, SyncResponse } from '../shared/types/sync'
 import { expect } from '@playwright/test'
@@ -173,4 +174,18 @@ export async function answerMeals(page: Page, ...answers: MealIdea[][]) {
     return route.fulfill({ json: { ideas } })
   })
   return requests
+}
+
+/** Simule la lecture des photos, la dernière réponse valant pour les suivantes. Aucun test n'appelle Claude. Rend les images reçues. */
+export async function answerPhotos(page: Page, ...answers: (Partial<SeenProduct>[] | number)[]) {
+  const images: (Buffer | null)[] = []
+  await page.route('**/api/households/*/photo-readings', (route) => {
+    const answer = answers[Math.min(images.length, answers.length - 1)]!
+    images.push(route.request().postDataBuffer())
+    if (typeof answer === 'number') return route.fulfill({ status: answer, json: { message: 'Échec simulé' } })
+    return route.fulfill({
+      json: { products: answer.map(product => ({ name: null, description: 'Sachet', quantity: 1, weight: null, category: 'other', freezable: true, ...product })) },
+    })
+  })
+  return images
 }
