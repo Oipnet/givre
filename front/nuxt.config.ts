@@ -77,13 +77,11 @@ export default defineNuxtConfig({
         { src: '/icones/givre-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
       ],
     },
-    // Le « wasm » est le lecteur de codes-barres, pour scanner sans réseau.
-    // Le service worker garde l'appli elle-même, jamais les données : /api/ ne passe pas par lui.
-    generateSW: {
+    strategies: 'buildSW',
+    buildSW: {
+      swSrc: 'service-worker/sw.ts',
+      // Le « wasm » est le lecteur de codes-barres, pour scanner sans réseau.
       globPatterns: ['**/*.{js,css,html,woff2,svg,png,wasm}'],
-      navigateFallback: '/',
-      navigateFallbackDenylist: [/^\/api\//],
-      cleanupOutdatedCaches: true,
     },
   },
 })

@@ -40,6 +40,7 @@ export function useAccount() {
   async function logout() {
     await $fetch('/api/auth/logout', { method: 'POST' })
     signedOut.value = true
+    await useNotifications().forget().catch(() => {})
     await store.clear()
     // Rien d'un compte ne doit rester pour le suivant.
     clearNuxtState(['no-household', 'chosen-freezer', 'undo-message', 'undo-action'])

@@ -42,6 +42,9 @@ final class HouseholdIsolationTest extends ApiTestCase
     private const array WITHOUT_HOUSEHOLD_DATA = [
         'GET /health',
         'GET /me',
+        'GET /push',
+        'POST /push/subscribe',
+        'POST /push/unsubscribe',
         'POST /auth/registrations',
         'POST /auth/magic-links',
         'POST /auth/sessions/password',

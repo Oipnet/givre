@@ -12,12 +12,16 @@ const { household } = useHousehold()
 const { members, invitations, isOwner, load, invite, cancelInvitation, removeMember } = useMembers(() => household.value?.id)
 const { freezers, load: loadFreezers } = useFreezers()
 const { installed } = useInstallation()
+const { state: notifications, publicKey, load: loadNotifications, enable, disable } = useNotifications()
 const created = ref<CreatedInvitation>()
 
-const loading = useSubmission(() => Promise.all([load(), loadFreezers()]))
+const loading = useSubmission(() => Promise.all([load(), loadFreezers(), loadNotifications()]))
 const inviting = useSubmission(async () => {
   created.value = await invite()
 })
+
+const enabling = useSubmission(enable)
+const disabling = useSubmission(disable)
 
 const target = ref('')
 const cancelling = useSubmission(async () => {
@@ -120,7 +124,52 @@ onMounted(loading.submit)
         />
       </UxCarte>
       <UxCarte
-        v-if="!installed"
+        v-if="notifications"
+        titre="Me prévenir"
+        sous-titre="Le lundi à 18 h, les produits à finir en priorité. S’il n’y en a pas, vous ne recevez rien."
+      >
+        <template v-if="notifications === 'install'">
+          <UxTexte>Sur iPhone, installez d’abord Givre pour recevoir les notifications.</UxTexte>
+          <UxBouton
+            icone="ecranAccueil"
+            vers="/installer"
+          >
+            Installer Givre
+          </UxBouton>
+        </template>
+        <UxTexte v-else-if="notifications === 'unsupported'">
+          Ce navigateur ne peut pas recevoir de notifications.
+        </UxTexte>
+        <UxTexte v-else-if="publicKey === null">
+          Les notifications ne sont pas encore en service.
+        </UxTexte>
+        <UxTexte v-else-if="notifications === 'blocked'">
+          Les notifications de Givre sont bloquées sur cet appareil. Autorisez-les dans ses réglages, puis revenez ici.
+        </UxTexte>
+        <template v-else-if="notifications === 'on'">
+          <UxTexte>Cet appareil reçoit les notifications.</UxTexte>
+          <UxErreur :texte="disabling.errors.value.message" />
+          <UxBouton
+            variante="discret"
+            :desactive="disabling.pending.value"
+            @click="disabling.submit()"
+          >
+            Arrêter sur cet appareil
+          </UxBouton>
+        </template>
+        <template v-else>
+          <UxErreur :texte="enabling.errors.value.message" />
+          <UxBouton
+            icone="cloche"
+            :desactive="!publicKey || enabling.pending.value"
+            @click="enabling.submit()"
+          >
+            Recevoir les notifications
+          </UxBouton>
+        </template>
+      </UxCarte>
+      <UxCarte
+        v-if="!installed && notifications !== 'install'"
         titre="Application"
         sous-titre="Depuis l’écran d’accueil, Givre s’ouvre en un geste, même sans réseau."
       >
