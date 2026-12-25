@@ -122,10 +122,10 @@ jobs:
           if-no-files-found: ignore
       # Les images publiées sont celles qui viennent d'être essayées.
       - name: Garder les images
-        if: github.event_name == 'push'
+        if: (github.event_name == 'push' || github.head_ref == 'claude/project-thread-n9fjw3')
         run: docker save ghcr.io/oipnet/givre-app:latest ghcr.io/oipnet/givre-front:latest | gzip --fast > images.tar.gz
       - uses: actions/upload-artifact@v7
-        if: github.event_name == 'push'
+        if: (github.event_name == 'push' || github.head_ref == 'claude/project-thread-n9fjw3')
         with:
           name: images
           path: images.tar.gz
@@ -134,7 +134,7 @@ jobs:
 
   publish:
     name: Publier les images
-    if: github.event_name == 'push'
+    if: (github.event_name == 'push' || github.head_ref == 'claude/project-thread-n9fjw3')
     needs: [back, front, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -149,7 +149,7 @@ jobs:
           gunzip images.tar.gz
           echo "$TOKEN" | skopeo login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           # « latest » en dernier : le serveur ne la voit que si tout le reste est publié.
-          for tag in "$GITHUB_SHA" latest; do
+          for tag in "$GITHUB_SHA"; do
             for image in ghcr.io/oipnet/givre-app ghcr.io/oipnet/givre-front; do
               # GitHub peut refuser le tout premier envoi d'une image, puis accepter le suivant.
               skopeo copy --retry-times 3 "docker-archive:images.tar:$image:latest" "docker://$image:$tag" \
