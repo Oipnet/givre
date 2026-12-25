@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { newDraft } from '~/lib/draft'
+import { newDraft, toNewItem } from '~/lib/draft'
+import { DEFAULT_FORMATS, sheetCells } from '~/lib/label-formats'
+import { labelsOf } from '~/lib/labels'
 
 /** Démonstration des composants de components/ux. Les données sont inventées. */
 const congelateurs = [
@@ -44,6 +46,16 @@ const jours = [
     ],
   },
 ]
+const cases = sheetCells(DEFAULT_FORMATS.sheet)
+const premiereCase = ref(4)
+const sortie = ref('planche')
+const { layout, prepare } = useLabelPrinter()
+onMounted(() => prepare('Lasagnes'))
+const etiquette = computed(() => {
+  const plat = { ...toNewItem(article.value), frozenOn: '2026-10-03', bestBefore: '2027-01-03', addedBy: null, quantity: 2, balance: 2, photoId: null }
+  const [premiere] = labelsOf(plat, { onePerPortion: false, origin: 'https://givre.example' })
+  return layout(premiere!, { output: 'thermal', format: DEFAULT_FORMATS.thermal })
+})
 const message = ref<{ texte: string } | null>(null)
 
 function sortirSteak() {
@@ -329,6 +341,31 @@ function deplacer(index: number, vers: number) {
         :erreurs="{ weight: 'Écrivez un nombre de grammes, comme 500.' }"
       />
     </UxFormulaire>
+
+    <UxTexte niveau="section">
+      Étiquettes
+    </UxTexte>
+    <UxEtiquette
+      :etiquette="etiquette"
+      description="Étiquette de lasagnes"
+    />
+    <UxChoix
+      v-model="sortie"
+      libelle="Imprimer sur"
+      :options="[{ valeur: 'planche', libelle: 'Planche A4', detail: '21 par feuille' }, { valeur: 'rouleau', libelle: 'Thermique', detail: '62 × 40 mm' }]"
+    />
+    <UxPlanche
+      v-model="premiereCase"
+      :cases="cases"
+      :nombre="2"
+    />
+    <UxApercuFormat
+      titre="21 par feuille"
+      note="Feuille A4, 210 × 297 mm."
+      alerte="Ça dépasse de la feuille A4."
+    >
+      <UxPlanche :cases="cases" />
+    </UxApercuFormat>
 
     <UxTexte niveau="section">
       Congélateurs
