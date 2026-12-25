@@ -2,6 +2,7 @@
 #
 # Traefik ──(traefik)──> front ──(api)──> app ──(donnees)──> database
 #
+# Les images viennent de GitHub, qui les construit et les essaie (.github/workflows/ci.yml).
 # Aucun port n'est publié : Traefik ne joint que « front », et seuls « app » et ses tâches joignent la base.
 x-service: &service
   restart: unless-stopped
@@ -16,6 +17,8 @@ x-symfony: &symfony
   MAILER_DSN: ${MAILER_DSN:?Indiquer le serveur d'envoi des emails}
   MAILER_FROM: ${MAILER_FROM:?Indiquer l'expéditeur des emails}
   DATABASE_URL: postgresql://givre:${POSTGRES_PASSWORD:?Générer un mot de passe}@database:5432/givre?serverVersion=18&charset=utf8
+  # Fermée par défaut : le premier compte se crée avec « app:account:create ».
+  REGISTRATION_OPEN: ${REGISTRATION_OPEN:-0}
   # Facultatives : sans elles, l'appli ne propose pas les notifications.
   VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
   VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
@@ -23,8 +26,7 @@ x-symfony: &symfony
 services:
   app:
     <<: *service
-    build:
-      target: prod
+    image: ghcr.io/oipnet/givre-app:${GIVRE_VERSION:-latest}
     environment: *symfony
     networks:
       api:
@@ -35,15 +37,13 @@ services:
 
   reminders:
     <<: *service
-    build:
-      target: prod
+    image: ghcr.io/oipnet/givre-app:${GIVRE_VERSION:-latest}
     environment: *symfony
     networks: [donnees, sortie]
 
   front:
     <<: *service
-    build:
-      target: prod
+    image: ghcr.io/oipnet/givre-front:${GIVRE_VERSION:-latest}
     environment:
       NUXT_SYMFONY_URL: http://givre-api:8080
     networks: [traefik, api]

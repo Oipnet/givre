@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Tests\Api;
 
 use ApiPlatform\Test\Client;
+use App\Entity\Household;
 use App\Repository\UserRepository;
+use App\Security\InvitationManager;
 use App\Security\MagicLinkManager;
 use App\Security\SessionManager;
 use App\Tests\ApiTestCase;
@@ -20,6 +22,12 @@ final class AuthenticationTest extends ApiTestCase
     use MailerAssertionsTrait;
 
     private const string PASSWORD = 'un mot de passe solide';
+
+    protected function tearDown(): void
+    {
+        unset($_ENV['REGISTRATION_OPEN']);
+        parent::tearDown();
+    }
 
     public function testUneInscriptionCreeLeCompteQuandLeLienEstOuvert(): void
     {
@@ -82,6 +90,46 @@ final class AuthenticationTest extends ApiTestCase
         self::assertSame($unknown, $ask('camille@example.com'));
         self::assertEmailCount(2);
         self::assertStringContainsString('/connexion/lien#', $this->emailText());
+    }
+
+    public function testSansInscriptionLibreIlFautUneInvitation(): void
+    {
+        self::closeRegistrations();
+        $owner = self::createUser('camille@example.com');
+        $household = self::save(new Household('La maison'));
+        [, $token] = self::service(InvitationManager::class, InvitationManager::class)->create($household, $owner);
+        $client = self::createApiClient();
+        $register = static fn (string $email, ?string $invitation = null) => $client->request('POST', '/api/auth/registrations', [
+            'json' => ['email' => $email, 'firstName' => 'Sacha', 'invitation' => $invitation],
+        ]);
+        $refusal = ['status' => 403, 'detail' => 'Les comptes se créent sur invitation, et chaque lien sert une fois. Demandez-en un à une personne de votre foyer.'];
+
+        $client->request('GET', '/api/auth/registration-status');
+        self::assertJsonContains(['open' => false]);
+
+        // Une adresse connue et une inconnue reçoivent la même réponse, et aucun email ne part.
+        $register('inconnu@example.com');
+        self::assertJsonContains($refusal);
+        $register('camille@example.com');
+        self::assertJsonContains($refusal);
+        $register('inconnu@example.com', str_repeat('0', 64));
+        self::assertJsonContains($refusal);
+        self::assertEmailCount(0);
+
+        $register('inconnu@example.com', $token->value);
+        self::assertResponseStatusCodeSame(202);
+        self::assertStringContainsString('.'.$token->value, $this->emailText());
+    }
+
+    public function testSansInscriptionLibreLEmailNeProposePasDeCreerUnCompte(): void
+    {
+        self::closeRegistrations();
+
+        self::createApiClient()->request('POST', '/api/auth/magic-links', ['json' => ['email' => 'inconnu@example.com']]);
+
+        self::assertResponseStatusCodeSame(202);
+        self::assertStringNotContainsString('/inscription', $this->emailText());
+        self::assertStringContainsString('sur invitation', $this->emailText());
     }
 
     public function testUnLienNeSertQuUneFois(): void
@@ -220,6 +268,12 @@ final class AuthenticationTest extends ApiTestCase
         yield 'email incorrect' => [['email' => 'camille', 'firstName' => 'Camille'], 'email', 'Cet email n’est pas valide.'];
         yield 'prénom vide' => [['email' => 'camille@example.com', 'firstName' => '  '], 'firstName', 'Indiquez votre prénom.'];
         yield 'mot de passe court' => [['email' => 'camille@example.com', 'firstName' => 'Camille', 'password' => 'court'], 'password', 'Choisissez un mot de passe d’au moins 10 caractères.'];
+    }
+
+    /** À appeler avant le premier usage d'un service. */
+    private static function closeRegistrations(): void
+    {
+        $_ENV['REGISTRATION_OPEN'] = '0';
     }
 
     /**

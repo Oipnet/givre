@@ -31,6 +31,7 @@ final readonly class MagicLinkManager
         private EntityManagerInterface $entityManager,
         private MagicLinkRepository $links,
         private UserRepository $users,
+        private RegistrationPolicy $registrations,
         private MailerInterface $mailer,
         private ClockInterface $clock,
         #[Autowire(env: 'DEFAULT_URI')]
@@ -41,7 +42,8 @@ final readonly class MagicLinkManager
     public function sendLoginLink(string $email, #[\SensitiveParameter] ?string $invitation = null): void
     {
         if (null === $this->users->findByEmail($email)) {
-            $this->send($email, 'Aucun compte Givre à cette adresse', 'no_account', $this->url('/inscription'.(null === $invitation ? '' : '#'.$invitation)));
+            $url = $this->registrations->allows($invitation) ? $this->url('/inscription'.(null === $invitation ? '' : '#'.$invitation)) : null;
+            $this->send($email, 'Aucun compte Givre à cette adresse', 'no_account', $url);
 
             return;
         }
@@ -100,7 +102,7 @@ final readonly class MagicLinkManager
         return rtrim($this->publicUrl, '/').$path;
     }
 
-    private function send(string $email, string $subject, string $template, string $url): void
+    private function send(string $email, string $subject, string $template, ?string $url): void
     {
         $this->mailer->send(new TemplatedEmail()
             ->to($email)

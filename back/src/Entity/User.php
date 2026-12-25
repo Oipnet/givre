@@ -12,7 +12,8 @@ use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Uid\Uuid;
 
 /**
- * Une personne qui a un compte. Son adresse a été vérifiée par un lien reçu par email.
+ * Une personne qui a un compte. Son adresse a été vérifiée par un lien reçu par email, ou donnée par
+ * la personne qui gère le serveur (App\Command\CreateAccountCommand).
  */
 #[ORM\Entity(repositoryClass: UserRepository::class)]
 #[ORM\Table(name: 'app_user')]

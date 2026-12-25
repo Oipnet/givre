@@ -12,7 +12,7 @@ Internet ──> Traefik ──(traefik)──> front ──(api)──> app ─
 
 ## Ce qu'il faut
 
-- Un serveur avec Docker et Docker Compose 2.24 ou plus. Construire les images demande environ 2 Go de mémoire libre.
+- Un serveur avec Docker et Docker Compose 2.24 ou plus. GitHub construit les images, et le serveur les télécharge. Elles sont faites pour un processeur x86-64 (`uname -m` répond `x86_64`). Sur un autre, ajouter `:compose.build.yaml` à la fin de `COMPOSE_FILE`, et remplacer `docker compose pull` par `docker compose build` : le serveur construit alors les images, avec environ 2 Go de mémoire libre.
 - Un nom de domaine dont l'enregistrement `A` (et `AAAA` s'il existe) mène au serveur. Il est écrit dans les QR codes des étiquettes et dans les liens des emails : le choisir pour longtemps.
 - Un service d'envoi d'emails (SMTP). Sans lui, personne ne peut s'inscrire. Ajouter au domaine les enregistrements SPF et DKIM qu'il demande, sinon les emails arrivent dans les indésirables.
 
@@ -51,7 +51,8 @@ cd givre
 cp .env.prod.example .env
 chmod 600 .env
 nano .env
-docker compose up -d --build --wait
+docker compose pull
+docker compose up -d --wait
 ```
 
 `.env` choisit la production par `COMPOSE_FILE` : les commandes `docker compose` lancées dans ce dossier s'y rapportent toutes. Les migrations passent au démarrage de `app`.
@@ -67,6 +68,16 @@ Ouvrir ensuite `https://` suivi du domaine. Si la page ne vient pas :
 | Certificat refusé par le navigateur | `TRAEFIK_CERTRESOLVER`, ou domaine qui ne mène pas encore au serveur : voir les journaux de Traefik |
 | La page s'ouvre, mais rien ne s'enregistre | `docker compose logs app` |
 
+### Premier compte
+
+L'inscription est fermée : un compte se crée depuis le lien d'une invitation. Le premier se crée sur le serveur, et se connecte ensuite par un lien reçu par email :
+
+```sh
+docker compose exec app php bin/console app:account:create EMAIL PRÉNOM
+```
+
+Cette personne crée son foyer, puis invite les autres dans « Notre foyer ». La même commande accueille un autre foyer. `REGISTRATION_OPEN=1` dans `.env` ouvre l'inscription à tous.
+
 ### Notifications
 
 Créer les clés une seule fois, les copier dans `.env`, puis relancer `docker compose up -d --wait` :
@@ -79,7 +90,7 @@ Garder ces clés : si elles changent, un appareil ne reçoit plus rien avant la 
 
 ### Claude
 
-L'inscription est ouverte à tous, et chaque compte peut dicter, photographier ou demander des repas. Fixer une limite de dépense sur la clé dans la [console Claude](https://platform.claude.com/).
+Chaque compte peut dicter, photographier ou demander des repas. Fixer une limite de dépense sur la clé dans la [console Claude](https://platform.claude.com/).
 
 ## 3. Sauvegardes
 
@@ -112,7 +123,12 @@ docker compose up -d --wait
 ```sh
 docker compose exec backup sh /backup.sh
 git pull
-docker compose up -d --build --wait
+docker compose pull
+docker compose up -d --wait
 ```
 
-L'appli est coupée quelques secondes. Les téléphones gardent leurs changements et les envoient ensuite.
+L'appli est coupée quelques secondes. Les téléphones gardent leurs changements et les envoient ensuite. GitHub publie les images quand tous les contrôles d'une nouvelle version ont réussi.
+
+Pour revenir à une version précédente, mettre l'identifiant complet de son commit dans `GIVRE_VERSION`, puis relancer les deux dernières commandes. La base, elle, ne revient pas en arrière : si la version quittée l'avait modifiée, restaurer aussi la sauvegarde faite avant la mise à jour.
+
+Les anciennes images restent sur le disque. `docker image prune` retire celles qui n'ont plus de nom, pour tous les sites du serveur.

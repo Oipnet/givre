@@ -3,6 +3,7 @@
 services:
   app:
     build:
+      context: ./back
       target: dev
     environment:
       DEFAULT_URI: http://localhost:${APP_PORT:-8080}
@@ -15,6 +16,7 @@ services:
 
   reminders:
     build:
+      context: ./back
       target: dev
     environment:
       DEFAULT_URI: http://localhost:${APP_PORT:-8080}
@@ -23,6 +25,7 @@ services:
 
   front:
     build:
+      context: ./front
       target: dev
     ports:
       - '${APP_PORT:-8080}:3000'

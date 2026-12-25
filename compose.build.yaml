@@ -1,0 +1,12 @@
+# Ajouté à la production pour construire les images au lieu de les télécharger :
+# par l'intégration continue, ou sur un serveur dont le processeur n'est pas en x86-64.
+services:
+  app:
+    build:
+      context: ./back
+      target: prod
+
+  front:
+    build:
+      context: ./front
+      target: prod

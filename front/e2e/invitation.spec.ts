@@ -80,3 +80,16 @@ test('un lien annulé ne sert plus', async ({ page, browser, baseURL }) => {
   const guest = await openAsGuest(browser, link)
   await expect(guest.getByRole('alert')).toHaveText('Cette invitation a expiré, a été annulée ou a déjà servi. Demandez un autre lien.')
 })
+
+test('sur un serveur sans inscription libre, la page le dit, sauf à une personne invitée', async ({ page }) => {
+  await page.route('**/api/auth/registration-status', route => route.fulfill({ json: { open: false } }))
+
+  await page.goto('/connexion')
+  await page.getByRole('link', { name: 'Créer un compte' }).click()
+  await expect(page.getByText('Les comptes se créent sur invitation.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Créer mon compte' })).toBeHidden()
+
+  await page.goto('/invitation')
+  await page.goto(`/inscription#${'a'.repeat(64)}`)
+  await expect(page.getByRole('button', { name: 'Créer mon compte' })).toBeVisible()
+})
