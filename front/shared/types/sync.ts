@@ -1,5 +1,5 @@
 import type { Freezer } from './household'
-import type { Item, Movement, NewItem, NewMovement } from './item'
+import type { Item, ItemFields, Movement, NewItem, NewMovement } from './item'
 import type { LabelFormat } from './label'
 
 /**
@@ -9,7 +9,7 @@ import type { LabelFormat } from './label'
 export type Change = { id: string, at: string } & (
   | { kind: 'item.create', item: NewItem }
   /** Seulement les champs modifiés : pour chacun, le dernier modifié gagne. */
-  | { kind: 'item.update', itemId: string, fields: Partial<Omit<NewItem, 'id'>> }
+  | { kind: 'item.update', itemId: string, fields: ItemFields }
   | { kind: 'movement', movement: NewMovement }
   /** Le réglage d'une sortie, entier : le dernier modifié gagne. */
   | { kind: 'labelFormat.update' } & LabelFormat

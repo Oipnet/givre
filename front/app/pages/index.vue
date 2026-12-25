@@ -192,6 +192,13 @@ watch(searching, (open) => {
         <UxEntete titre="Givre">
           <template #actions>
             <UxBoutonIcone
+              icone="semaine"
+              libelle="Vérifier"
+              variante="entete"
+              vers="/verification"
+              etendu
+            />
+            <UxBoutonIcone
               icone="foyer"
               libelle="Notre foyer"
               variante="entete"

@@ -21,27 +21,30 @@ final class MovementRepository extends ServiceEntityRepository
     }
 
     /**
-     * Somme des mouvements de chaque article. Un article sans mouvement est absent du résultat.
+     * Somme des mouvements de chaque article, et heure du dernier. Un article sans mouvement est absent du résultat.
      *
      * @param list<Uuid> $itemIds
      *
-     * @return array<string, int> par identifiant d'article
+     * @return array<string, array{balance: int, movedAt: \DateTimeImmutable}> par identifiant d'article
      */
-    public function sumByItem(array $itemIds): array
+    public function stockByItem(array $itemIds): array
     {
         if ([] === $itemIds) {
             return [];
         }
 
-        /** @var list<array{item: string, balance: int|string}> $rows */
+        /** @var list<array{item: string, balance: int|string, movedAt: string}> $rows */
         $rows = $this->createQueryBuilder('movement')
-            ->select('IDENTITY(movement.item) AS item', 'SUM(movement.quantity) AS balance')
+            ->select('IDENTITY(movement.item) AS item', 'SUM(movement.quantity) AS balance', 'MAX(movement.occurredAt) AS movedAt')
             ->where('movement.item IN (:items)')
             ->groupBy('movement.item')
             ->setParameter('items', array_map(static fn (Uuid $id): string => $id->toRfc4122(), $itemIds), ArrayParameterType::STRING)
             ->getQuery()
             ->getArrayResult();
 
-        return array_map(intval(...), array_column($rows, 'balance', 'item'));
+        return array_map(static fn (array $row): array => [
+            'balance' => (int) $row['balance'],
+            'movedAt' => new \DateTimeImmutable($row['movedAt']),
+        ], array_column($rows, null, 'item'));
     }
 }

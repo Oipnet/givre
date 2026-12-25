@@ -38,6 +38,14 @@ describe('replay', () => {
     expect(added).toMatchObject({ name: 'Lasagnes maison', compartmentId: 'haut', quantity: 2, addedBy: 'Arnaud', photoId: null })
   })
 
+  it('retient l’heure du dernier mouvement, dans tout ordre d’arrivée', () => {
+    const [soup] = replay([{ ...item('Soupe', 4), movedAt: '2026-12-24T19:30:00+01:00' }], [
+      movement('a', 'Soupe', 'exit', -1, '2026-12-24T19:00:00.000Z'),
+      movement('b', 'Soupe', 'exit', -1, '2026-12-24T17:00:00.000Z'),
+    ])
+    expect(soup!.movedAt).toBe('2026-12-24T19:00:00.000Z')
+  })
+
   it('ignore un changement sur un article inconnu', () => {
     expect(replay([], [movement('a', 'Perdu', 'exit', -1)])).toEqual([])
   })
