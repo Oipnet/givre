@@ -47,7 +47,7 @@ L'intégration continue (`.github/workflows/ci.yml`) lance ces contrôles à cha
 
 Le téléphone d'abord, puis le grand écran (à partir de `lg`, 1024 px). La mise en page large est dans les composants : la page choisit `disposition` sur `UxEcran` (`colonne`, `large` ou `moities`), range ses blocs dans `UxColonnes`, et n'utilise `UxSelonEcran` que si le contenu lui-même diffère. Sur l'accueil, `UxBarreAction` est posé deux fois : en bas pour le téléphone, dans l'en-tête pour l'ordinateur. La variante Tailwind `moities:` vise un écran en deux moitiés. `e2e/grand-ecran.spec.ts` est joué sur ordinateur, les autres parcours sur téléphone.
 
-Une page exige une connexion, sauf si elle est dans la liste de `app/middleware/account.global.ts`. Un formulaire utilise `useSubmission()`, qui range les erreurs de Symfony par champ.
+Une page exige une connexion, sauf si elle est dans la liste de `app/utils/public-pages.ts`. La page demandée sans session se rouvre après la connexion (`app/lib/return-address.ts`) : elle est gardée 30 minutes sur l'appareil, car le lien de l'email s'ouvre dans un autre onglet. Un formulaire utilise `useSubmission()`, qui range les erreurs de Symfony par champ.
 
 Une page qui montre un foyer porte `middleware: 'household'` : sans foyer, l'assistant (`/bienvenue`) s'ouvre. `useHousehold()` donne le foyer courant, `useFreezers()` ses congélateurs.
 
@@ -56,7 +56,7 @@ La même recherche répond à « est-ce qu'on en a ? » : `app/lib/search.ts` ch
 
 ### Scan
 
-- `/scanner` lit un code (`UxLecteur`), puis propose « Sortir » et « Ranger ». `UxLecteur` prend une liste de `formats`, `qr_code` compris. `createCodeReader()` (`app/utils/code-reader.ts`) utilise `BarcodeDetector` s'il connaît ces formats, sinon ZXing, dont le fichier `.wasm` est servi par Givre et gardé par le service worker.
+- `/scanner` lit un code (`UxLecteur`), puis propose « Sortir » et « Ranger ». `UxLecteur` prend une liste de `formats`, `qr_code` compris, et ignore les codes que `accepte` refuse : un emballage porte souvent un QR code publicitaire à côté de son code-barres. `createCodeReader()` (`app/utils/code-reader.ts`) utilise `BarcodeDetector` s'il connaît ces formats, sinon ZXing, dont le fichier `.wasm` est servi par Givre et gardé par le service worker.
 - La caméra en direct demande HTTPS, sauf sur `localhost`. Sans elle, `UxLecteur` propose de photographier le code.
 - **La mémoire des produits scannés, ce sont les articles** : le dernier qui porte ce `barcode` donne nom, catégorie, poids et tiroir (`describeScan()`, `app/lib/scan.ts`), sur tous les téléphones du foyer et sans réseau. Il n'y a pas de table à part. Corriger le nom ou la catégorie d'un lot corrige donc aussi les autres lots du même code (`sameProduct()`).
 - Un code est gardé à 8 ou 13 chiffres, clé vérifiée (`readBarcode()`).
@@ -100,6 +100,8 @@ Une page charge ses données par un composable (`app/composables/`). Les types �
 - `app/lib/label-formats.ts` calcule la place des étiquettes et vérifie les réglages, `app/lib/labels.ts` met en page une étiquette, `app/lib/pdf.ts` écrit le PDF. Tout est en millimètres, et rien ne demande de réseau.
 - **On imprime un PDF, pas la page** : c'est le seul moyen d'avoir des dimensions justes partout. Sur téléphone, il part par le menu de partage ; sur ordinateur, il s'ouvre dans un onglet. `drawLabel()` dessine l'aperçu et l'impression : les deux ne peuvent pas différer.
 - Le QR code porte `labelAddress()` : l'origine, `/E/`, puis l'identifiant de l'article en 26 caractères, tout en majuscules. Des étiquettes collées restent des mois au congélateur : cette forme doit toujours pouvoir se lire. `readLabelAddress()` ignore le domaine.
+- Un QR code scanné, dans Givre ou par l'appareil photo (`pages/e/[code].vue`), ouvre `/produits/{id}?etiquette`. « Sortir 1 » compte alors dans le lot étiqueté, que la personne tient en main, et non dans le plus urgent.
+- L'étiquette d'un autre foyer et celle d'un article qui n'existe pas donnent la même réponse. La fiche ne la montre qu'après une synchronisation : l'article peut venir d'un autre téléphone.
 - Les réglages (`/etiquettes`) appartiennent au foyer. Ils passent par la file, avec le changement `labelFormat.update` ; le serveur ne garde que ceux que le foyer a changés, les valeurs par défaut sont dans `DEFAULT_FORMATS`. Leurs bornes sont aussi dans `SheetFormat` et `ThermalFormat` : changer les deux.
 
 ## Application installée

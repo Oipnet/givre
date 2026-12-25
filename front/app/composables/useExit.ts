@@ -10,9 +10,8 @@ export function useExit() {
   const { freezers } = useFreezers()
   const { offer, warn } = useUndo()
 
-  /** Sort une unité du lot le plus urgent. */
-  async function takeOut(line: StockLine) {
-    const lot = line.lots[0]
+  /** Sort une unité d'un lot, le plus urgent sauf si la personne en tient un autre en main. */
+  async function takeOut(line: StockLine, lot = line.lots[0]) {
     if (!lot) return
     const { id } = lot
     const { name } = line

@@ -96,7 +96,7 @@ export async function readItems(page: Page): Promise<Item[]> {
 
 /** Un foyer et ses articles, rangés dans l'emplacement `place` (compté depuis 0) du congélateur. */
 export async function openWith(page: Page, stock: { name: string, quantity: number }[], place = 0) {
-  await signUpWithFreezers(page, ['Cuisine'])
+  const email = await signUpWithFreezers(page, ['Cuisine'])
   const [household] = await (await page.request.get('/api/households')).json()
   const [freezer] = await (await page.request.get(`/api/households/${household.id}/freezers`)).json()
 
@@ -120,6 +120,7 @@ export async function openWith(page: Page, stock: { name: string, quantity: numb
     expect((await page.request.post('/api/movements', { headers, data: entry })).ok()).toBe(true)
   }
   await page.reload()
+  return email
 }
 
 /** Remplace la reconnaissance vocale du navigateur : elle entend `heard`, ou échoue avec `error`. */

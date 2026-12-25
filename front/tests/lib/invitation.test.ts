@@ -35,9 +35,11 @@ describe('l’invitation dans l’adresse', () => {
     expect(readPastedLink('')).toBeUndefined()
   })
 
-  it('ramène à l’invitation après la connexion, sinon à l’accueil', () => {
+  it('ramène à l’invitation après la connexion, sinon à la page demandée ou à l’accueil', () => {
     expect(afterLogin(INVITATION)).toEqual({ path: '/invitation', hash: `#${INVITATION}` })
-    expect(afterLogin()).toEqual({ path: '/' })
+    expect(afterLogin(INVITATION, '/e/ABC')).toEqual({ path: '/invitation', hash: `#${INVITATION}` })
+    expect(afterLogin(undefined, '/e/ABC')).toBe('/e/ABC')
+    expect(afterLogin()).toBe('/')
     expect(withInvitation('/inscription')).toEqual({ path: '/inscription' })
   })
 })

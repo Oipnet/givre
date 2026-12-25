@@ -69,3 +69,6 @@ const OUTPUT_KEY = 'givre-etiquettes'
 export const labelOutput = (): LabelOutput => localStorage.getItem(OUTPUT_KEY) === 'thermal' ? 'thermal' : 'sheet'
 
 export const saveLabelOutput = (output: LabelOutput) => localStorage.setItem(OUTPUT_KEY, output)
+
+/** La fiche du lot dont on vient de scanner l'étiquette. */
+export const labelledProduct = (itemId: string) => ({ path: `/produits/${itemId}`, query: { etiquette: null } })
