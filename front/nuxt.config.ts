@@ -85,6 +85,12 @@ export default defineNuxtConfig({
         { src: '/icones/givre-512.png', sizes: '512x512', type: 'image/png' },
         { src: '/icones/givre-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
       ],
+      // Appui long sur l'icône. Android en montre trois au plus, dans cet ordre ; l'iPhone n'en montre aucun.
+      shortcuts: [
+        { name: 'Scanner', url: '/scanner', icons: [{ src: '/icones/raccourci-scanner.png', sizes: '192x192', type: 'image/png' }] },
+        { name: 'Dicter', url: '/dicter', icons: [{ src: '/icones/raccourci-micro.png', sizes: '192x192', type: 'image/png' }] },
+        { name: 'Liste de courses', short_name: 'Courses', url: '/courses', icons: [{ src: '/icones/raccourci-courses.png', sizes: '192x192', type: 'image/png' }] },
+      ],
     },
     strategies: 'buildSW',
     buildSW: {

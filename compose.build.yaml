@@ -5,8 +5,12 @@ services:
     build:
       context: ./back
       target: prod
+      labels: &labels
+        # Rattache l'image à ce dépôt sur GitHub.
+        org.opencontainers.image.source: https://github.com/Oipnet/givre
 
   front:
     build:
       context: ./front
       target: prod
+      labels: *labels
