@@ -13,6 +13,7 @@ use App\Entity\Freezer;
 use App\Entity\Household;
 use App\Entity\Item;
 use App\Entity\Movement;
+use App\Entity\ShoppingLine;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
@@ -98,6 +99,7 @@ final readonly class SynchronizeProcessor implements ProcessorInterface
         $changedItems = $items->getQuery()->getResult();
         $household = $this->entityManager->find(Household::class, $householdId) ?? throw new \LogicException('Le foyer vient d\'être lu.');
         $freezers = $this->entityManager->getRepository(Freezer::class)->findBy(['household' => $householdId], ['position' => 'ASC', 'id' => 'ASC']);
+        $shopping = $this->entityManager->getRepository(ShoppingLine::class)->findBy(['household' => $householdId], ['id' => 'ASC']);
 
         return new Synchronization(
             (string) $last,
@@ -108,6 +110,7 @@ final readonly class SynchronizeProcessor implements ProcessorInterface
             $this->normalize($movements->getQuery()->getResult(), 'movement:read'),
             $this->normalize($freezers, 'freezer:read'),
             $household->getLabelFormats(),
+            $this->normalize($shopping, 'shopping:read'),
         );
     }
 

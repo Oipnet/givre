@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { countChanges, describeConnection, describeUnsent, LocalStore } from '../../app/lib/local'
 import { createSynchronizer } from '../../app/lib/sync'
 import type { Item, NewItem } from '../../shared/types/item'
+import type { ShoppingFields } from '../../shared/types/shopping'
 import type { Change, SyncRequest, SyncResponse } from '../../shared/types/sync'
 
 const at = '2026-12-24T18:00:00.000Z'
@@ -19,7 +20,7 @@ const creation = (id: string, itemId: string): Change[] => [
   { id: `${id}-entrée`, at, kind: 'movement', movement: { id: `${id}-entrée`, itemId, type: 'entry', quantity: 2, occurredAt: at, device: 'd' } },
 ]
 const answer = (response: Partial<SyncResponse> = {}): SyncResponse =>
-  ({ cursor: 'c1', reset: false, refused: [], adjusted: [], items: [], movements: [], freezers: [], labelFormats: [], ...response })
+  ({ cursor: 'c1', reset: false, refused: [], adjusted: [], items: [], movements: [], freezers: [], labelFormats: [], shopping: [], ...response })
 
 let name: string
 const opened: LocalStore[] = []
@@ -184,6 +185,22 @@ describe('LocalStore', () => {
     await receive(store, { cursor: 'c3', labelFormats: [roll(62)], refused: [{ id: 'a', message: 'Refusé.' }] })
     expect(store.data.labelFormats).toEqual([roll(62)])
     expect(store.data.notices).toEqual([{ id: 'a', message: 'Refusé.' }])
+  })
+
+  it('garde la liste de courses, et ne la compte que pour une modification', async () => {
+    const store = await openWithSteaks()
+    const milk = { key: 'lait', name: 'Lait', quantity: 2, inBasket: false, note: '', minimum: 0, dismissedAt: null }
+    const change = (id: string, key: string, fields: ShoppingFields): Change => ({ id, at, kind: 'shopping.update', key, name: key, fields })
+    expect(store.data.shopping).toEqual([])
+    await receive(store, { cursor: 'c2', shopping: [milk] })
+
+    await store.enqueue(change('a', 'lait', { inBasket: true }), change('b', 'sel', { quantity: 100 }))
+    expect(store.data.shopping).toMatchObject([{ ...milk, inBasket: true }, { key: 'sel', quantity: 100, minimum: 0 }])
+    expect(countChanges(store.data.queue)).toBe(1)
+
+    await receive(store, { cursor: 'c3', shopping: [{ ...milk, inBasket: true }], refused: [{ id: 'b', message: 'Refusé.' }] })
+    expect(store.data.shopping).toEqual([{ ...milk, inBasket: true }])
+    expect(store.data.notices).toEqual([{ id: 'b', message: 'sel : Refusé.' }])
   })
 
   it('partage les changements avec un autre onglet', async () => {

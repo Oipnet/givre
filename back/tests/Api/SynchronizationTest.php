@@ -191,6 +191,9 @@ final class SynchronizationTest extends ApiTestCase
         yield 'date illisible' => [['kind' => 'item.update', 'at' => $at, 'fields' => ['frozenOn' => 'hier matin']], 'Cette modification est incomplète.'];
         yield 'étiquette d’une sortie inconnue' => [['kind' => 'labelFormat.update', 'at' => $at, 'output' => 'photo'], 'Cette modification est inconnue. Mettez Givre à jour.'];
         yield 'étiquette incomplète' => [['kind' => 'labelFormat.update', 'at' => $at, 'output' => 'thermal', 'format' => ['width' => 62]], 'Cette modification est incomplète.'];
+        yield 'courses sans nom' => [['kind' => 'shopping.update', 'at' => $at, 'key' => '', 'name' => '', 'fields' => ['quantity' => 1]], 'Donnez un nom au produit.'];
+        yield 'courses sans quantité possible' => [['kind' => 'shopping.update', 'at' => $at, 'key' => 'lait', 'name' => 'Lait', 'fields' => ['quantity' => 0]], 'La quantité va de 1 à 99.'];
+        yield 'courses illisibles' => [['kind' => 'shopping.update', 'at' => $at, 'key' => 'lait', 'name' => 'Lait', 'fields' => ['inBasket' => 'oui']], 'Cette modification est incomplète.'];
         yield 'planche trop large' => [['kind' => 'labelFormat.update', 'at' => $at, 'output' => 'sheet', 'format' => [...self::SHEET, 'marginLeft' => 20]], 'Ces étiquettes dépassent de la feuille A4.'];
         yield 'sans heure' => [['kind' => 'item.update', 'fields' => ['name' => 'Steaks']], 'Cette modification n’a pas d’heure.'];
         yield 'heure illisible' => [['kind' => 'item.update', 'at' => 'midi pile', 'fields' => ['name' => 'Steaks']], 'Cette modification n’a pas d’heure.'];
@@ -215,6 +218,47 @@ final class SynchronizationTest extends ApiTestCase
         $outsider = self::createUser('voisin@example.com', 'Voisin');
         $elsewhere = self::createHousehold($outsider);
         self::assertSame([], $this->sync($outsider, household: $elsewhere)['labelFormats']);
+    }
+
+    public function testLaListeDeCoursesEstPartageeEtLeDernierModifieGagneChampParChamp(): void
+    {
+        self::assertSame([], $this->sync($this->camille)['shopping']);
+        $milk = ['quantity' => 2, 'inBasket' => false, 'note' => '', 'minimum' => 0, 'dismissedAt' => null, 'key' => 'lait', 'name' => 'Lait'];
+
+        $answer = $this->sync($this->camille, null, [self::shopping('lait', 'Lait', ['quantity' => 2], '-1 minute')]);
+        self::assertSame([], $answer['refused']);
+        self::assertSame([$milk], $answer['shopping']);
+
+        // L'autre téléphone, hors ligne depuis une heure, a noté du lait lui aussi, et l'a mis dans le panier.
+        $answer = $this->sync($this->dominique, $answer['cursor'], [
+            self::shopping('lait', 'lait', ['quantity' => 1, 'inBasket' => true], '-1 hour'),
+            self::shopping('petit pois', 'Petits pois', ['minimum' => 3]),
+        ]);
+        self::assertSame([], $answer['refused']);
+        self::assertSame([[...$milk, 'inBasket' => true], ['petit pois', 3]], [$answer['shopping'][0], [$answer['shopping'][1]['key'], $answer['shopping'][1]['minimum']]]);
+
+        $answer = $this->sync($this->camille, $answer['cursor'], [self::shopping('lait', 'Lait', ['quantity' => null, 'inBasket' => false], '-1 second')]);
+        self::assertSame([...$milk, 'quantity' => null], $answer['shopping'][0]);
+    }
+
+    public function testUneModificationRefuseeDesCoursesNeChangeRien(): void
+    {
+        $this->sync($this->camille, null, [self::shopping('lait', 'Lait', ['quantity' => 2], '-1 minute')]);
+        $answer = $this->sync($this->camille, null, [self::shopping('lait', 'Lait', ['note' => 'Entier', 'quantity' => 100])]);
+
+        self::assertSame(['La quantité va de 1 à 99.'], array_column($answer['refused'], 'message'));
+        self::assertSame([2, ''], [$answer['shopping'][0]['quantity'], $answer['shopping'][0]['note']]);
+    }
+
+    public function testChaqueFoyerASaListeDeCourses(): void
+    {
+        $outsider = self::createUser('voisin@example.com', 'Voisin');
+        $elsewhere = self::createHousehold($outsider);
+        $this->sync($this->camille, null, [self::shopping('lait', 'Lait', ['quantity' => 2])]);
+        self::assertSame([], $this->sync($outsider, household: $elsewhere)['shopping']);
+
+        $this->sync($outsider, null, [self::shopping('lait', 'Lait', ['quantity' => 5])], household: $elsewhere);
+        self::assertSame([2], array_column($this->sync($this->camille)['shopping'], 'quantity'));
     }
 
     public function testUnTiroirRetireEntreTempsNeFaitPasPerdreLeProduit(): void
@@ -352,6 +396,16 @@ final class SynchronizationTest extends ApiTestCase
     /**
      * @param array<string, mixed> $fields
      *
+     * @return array<string, mixed>
+     */
+    private static function shopping(string $key, string $name, array $fields, string $at = 'now'): array
+    {
+        return self::change('shopping.update', ['key' => $key, 'name' => $name, 'fields' => $fields], $at);
+    }
+
+    /**
+     * @param array<string, mixed> $fields
+     *
      * @return array{id: string, ...}
      */
     private function update(string $itemId, array $fields, string $at = 'now'): array
@@ -401,7 +455,7 @@ final class SynchronizationTest extends ApiTestCase
     /**
      * @param list<array<string, mixed>> $changes
      *
-     * @return array{cursor: string, reset: bool, refused: list<array{id: string, message: string}>, adjusted: list<array{id: string, message: string}>, items: list<array<string, mixed>>, movements: list<array<string, mixed>>, freezers: list<array<string, mixed>>, labelFormats: list<array<string, mixed>>}
+     * @return array{cursor: string, reset: bool, refused: list<array{id: string, message: string}>, adjusted: list<array{id: string, message: string}>, items: list<array<string, mixed>>, movements: list<array<string, mixed>>, freezers: list<array<string, mixed>>, labelFormats: list<array<string, mixed>>, shopping: list<array<string, mixed>>}
      */
     private function sync(User $user, ?string $since = null, array $changes = [], string $sentAt = 'now', ?Household $household = null): array
     {
@@ -410,7 +464,7 @@ final class SynchronizationTest extends ApiTestCase
         ]);
         self::assertResponseStatusCodeSame(200);
 
-        /** @var array{cursor: string, reset: bool, refused: list<array{id: string, message: string}>, adjusted: list<array{id: string, message: string}>, items: list<array<string, mixed>>, movements: list<array<string, mixed>>, freezers: list<array<string, mixed>>, labelFormats: list<array<string, mixed>>} $answer */
+        /** @var array{cursor: string, reset: bool, refused: list<array{id: string, message: string}>, adjusted: list<array{id: string, message: string}>, items: list<array<string, mixed>>, movements: list<array<string, mixed>>, freezers: list<array<string, mixed>>, labelFormats: list<array<string, mixed>>, shopping: list<array<string, mixed>>} $answer */
         $answer = $response->toArray();
 
         return $answer;

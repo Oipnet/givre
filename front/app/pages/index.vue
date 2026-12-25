@@ -13,7 +13,8 @@ import { placeName, readQuantity, suggestProducts, writtenProduct } from '~/lib/
 /**
  * Les congélateurs, comme si on ouvrait la porte : leurs tiroirs et ce qu'ils contiennent.
  * Sur téléphone, celui de l'onglet choisi ; sur grand écran, tous côte à côte.
- * Sur grand écran, la fiche (`/?produit=…`), le rangement (`/?nom=…`), la dictée (`/?dictee`) et les idées de repas (`/?repas`) s'ouvrent dans un volet, à côté du stock.
+ * Sur grand écran, la fiche (`/?produit=…`), le rangement (`/?nom=…`), la dictée (`/?dictee`), les idées de repas (`/?repas`)
+ * et la liste de courses (`/?courses`) s'ouvrent dans un volet, à côté du stock.
  * La recherche (`/?q=…`) n'est pas une autre page :
  * le champ du bas reste en place, sinon le clavier de l'iPhone se fermerait à l'ouverture.
  */
@@ -41,6 +42,7 @@ const tab = computed({
 
 const { message, undo } = useUndo()
 const { takeOut } = useExit()
+const { buy } = useShopping()
 const { ready: updateReady, apply: applyUpdate, dismiss: dismissUpdate } = useAppUpdate()
 
 // Tant que les articles ne sont pas chargés, aucun tiroir ne s'affiche : il paraîtrait vide.
@@ -129,7 +131,7 @@ const searchState = () => searching.value
 const wide = useWideScreen()
 /**
  * Ce que montre le volet : la fiche d'un produit, un produit à ranger, la dictée d'une phrase, nouvelle (vide) ou gardée,
- * ou les idées de repas, toutes (vide) ou une seule.
+ * les idées de repas, toutes (vide) ou une seule, ou la liste de courses (`ranger` pour ranger le panier).
  */
 const sheet = computed(() => ({
   product: String(route.query.produit ?? ''),
@@ -137,28 +139,37 @@ const sheet = computed(() => ({
   quantity: Number(route.query.quantite) || undefined,
   sentence: route.query.dictee === undefined ? undefined : String(route.query.dictee ?? ''),
   meal: route.query.repas === undefined ? undefined : String(route.query.repas ?? ''),
+  shopping: route.query.courses === undefined ? undefined : String(route.query.courses ?? ''),
 }))
-const sheetOpen = computed(() => sheet.value.product !== '' || sheet.value.name !== '' || sheet.value.sentence !== undefined || sheet.value.meal !== undefined)
+const sheetOpen = computed(() => sheet.value.product !== '' || sheet.value.name !== '' || sheet.value.sentence !== undefined || sheet.value.meal !== undefined || sheet.value.shopping !== undefined)
+const sheetKind = computed(() => {
+  const { product, name, sentence, meal } = sheet.value
+  if (product) return { key: product, label: 'Fiche du produit' }
+  if (name) return { key: name, label: 'Produit à ranger' }
+  if (sentence !== undefined) return { key: `dictee-${sentence}`, label: 'Dictée' }
+  return meal === undefined ? { key: 'courses', label: 'Liste de courses' } : { key: 'repas', label: 'Idées de repas' }
+})
 const closeSheet = () => navigateTo({ query: searchState() }, { replace: true })
 
-function pageOf({ product, name, quantity, sentence, meal }: typeof sheet.value): RouteLocationRaw {
+function pageOf({ product, name, quantity, sentence, meal, shopping }: typeof sheet.value): RouteLocationRaw {
   if (product) return `/produits/${product}`
   if (sentence !== undefined) return { path: '/dicter', query: { phrase: sentence || undefined } }
   if (meal !== undefined) return { path: '/repas', query: { idee: meal || undefined } }
+  if (shopping !== undefined) return { path: '/courses', query: shopping ? { ranger: null } : {} }
   return { path: '/ajouter', query: { nom: name, quantite: quantity } }
 }
 
 async function show(next: Partial<typeof sheet.value>) {
   await opening
-  const { product = '', name = '', quantity, sentence, meal } = next
+  const { product = '', name = '', quantity, sentence, meal, shopping } = next
   if (wide.value) {
     // Passer d'un produit à l'autre n'allonge pas l'historique : le retour ferme le volet.
-    const query = { ...searchState(), produit: product || undefined, nom: name || undefined, quantite: quantity, dictee: sentence, repas: meal }
+    const query = { ...searchState(), produit: product || undefined, nom: name || undefined, quantite: quantity, dictee: sentence, repas: meal, courses: shopping }
     return navigateTo({ query }, { replace: sheetOpen.value })
   }
   // Le retour retrouve la recherche telle quelle.
   if (searching.value) await navigateTo({ query: searchState() }, { replace: true })
-  await navigateTo(pageOf({ product, name, quantity, sentence, meal }))
+  await navigateTo(pageOf({ product, name, quantity, sentence, meal, shopping }))
 }
 
 // Fenêtre rétrécie, ou adresse ouverte sur un téléphone : pas de place pour le volet, la page le remplace.
@@ -209,6 +220,16 @@ watch(searching, (open) => {
               variante="entete"
               etendu
               @click="show({ meal: '' })"
+            />
+            <UxBoutonIcone
+              v-if="freezers?.length"
+              icone="courses"
+              :libelle="buy.length ? `Courses, ${buy.length} à acheter` : 'Courses'"
+              texte="Courses"
+              :compte="buy.length"
+              variante="entete"
+              etendu
+              @click="show({ shopping: '' })"
             />
             <UxBoutonIcone
               icone="semaine"
@@ -396,8 +417,8 @@ watch(searching, (open) => {
       #volet
     >
       <UxVolet
-        :key="sheet.product || sheet.name || (sheet.meal === undefined ? `dictee-${sheet.sentence}` : 'repas')"
-        :libelle="sheet.product ? 'Fiche du produit' : sheet.name ? 'Produit à ranger' : sheet.meal === undefined ? 'Dictée' : 'Idées de repas'"
+        :key="sheetKind.key"
+        :libelle="sheetKind.label"
         @fermer="closeSheet"
       >
         <UxEcranProduit
@@ -414,6 +435,12 @@ watch(searching, (open) => {
           v-else-if="sheet.meal !== undefined"
           :idee="sheet.meal"
           @choisir="show({ meal: $event })"
+          @fini="closeSheet"
+        />
+        <UxEcranCourses
+          v-else-if="sheet.shopping !== undefined"
+          :ranger="sheet.shopping !== ''"
+          @choisir="show({ shopping: $event ? 'ranger' : '' })"
           @fini="closeSheet"
         />
         <UxEcranRangement

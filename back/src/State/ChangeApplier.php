@@ -10,6 +10,7 @@ use App\Entity\Compartment;
 use App\Entity\Household;
 use App\Entity\Item;
 use App\Entity\SheetFormat;
+use App\Entity\ShoppingLine;
 use App\Entity\ThermalFormat;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
@@ -29,6 +30,7 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 final readonly class ChangeApplier
 {
     private const array EDITABLE = ['compartment', 'name', 'category', 'frozenOn', 'bestBefore', 'bestBeforeManual', 'weight', 'checkedAt'];
+    private const array SHOPPING_FIELDS = ['quantity', 'inBasket', 'note', 'minimum', 'dismissedAt'];
 
     public function __construct(
         private EntityManagerInterface $entityManager,
@@ -62,6 +64,13 @@ final readonly class ChangeApplier
                     $household,
                     self::readLabelOutput($change['output'] ?? null),
                     self::fields($change['format'] ?? null),
+                    self::readTime($change['at'] ?? null)->add($clockShift),
+                ),
+                'shopping.update' => $this->updateShoppingLine(
+                    $household,
+                    self::readText($change['key'] ?? null),
+                    self::readText($change['name'] ?? null),
+                    array_intersect_key(self::fields($change['fields'] ?? null), array_flip(self::SHOPPING_FIELDS)),
                     self::readTime($change['at'] ?? null)->add($clockShift),
                 ),
                 'movement' => $this->createMovement($household, self::fields($change['movement'] ?? null)),
@@ -120,7 +129,7 @@ final readonly class ChangeApplier
                 $adjusted = \sprintf('Le tiroir choisi a été retiré. « %s » reste dans %s.', $item->getName(), self::place($item));
             }
 
-            $refused = $this->fill($item, $fields);
+            $refused = $this->fill($item, $fields, 'item:write');
             if (null !== $refused) {
                 // Sans cela, les valeurs refusées seraient enregistrées à la fin de la transaction.
                 $this->entityManager->refresh($item);
@@ -155,6 +164,44 @@ final readonly class ChangeApplier
     }
 
     /**
+     * Comme pour un article, la modification la plus récente gagne champ par champ. La ligne naît à la première.
+     *
+     * @param array<string, mixed> $fields
+     */
+    private function updateShoppingLine(Household $household, string $key, string $name, array $fields, \DateTimeImmutable $at): null
+    {
+        $at = min($at, new \DateTimeImmutable());
+        /** @var string|null $refused */
+        $refused = $this->entityManager->wrapInTransaction(function () use ($household, $key, $name, $fields, $at): ?string {
+            // Deux appareils peuvent noter le même produit en même temps : le second attend, puis trouve la ligne du premier.
+            $this->entityManager->refresh($household, LockMode::PESSIMISTIC_WRITE);
+            $known = $this->entityManager->getRepository(ShoppingLine::class)->findOneBy(['household' => $household, 'key' => $key]);
+            if (null !== $known) {
+                $this->entityManager->refresh($known);
+            }
+            $line = $known ?? new ShoppingLine($household, $key, $name);
+            $fields = array_filter($fields, static fn (string $field): bool => !$line->wasEditedAfter($field, $at), \ARRAY_FILTER_USE_KEY);
+
+            $refused = $this->fill($line, $fields, 'shopping:write');
+            if (null !== $refused) {
+                if (null !== $known) {
+                    $this->entityManager->refresh($known);
+                }
+
+                return $refused;
+            }
+            foreach (array_keys($fields) as $field) {
+                $line->markEdited($field, $at);
+            }
+            $this->entityManager->persist($line);
+
+            return null;
+        });
+
+        return null === $refused ? null : throw new ChangeRefused($refused);
+    }
+
+    /**
      * @return class-string<SheetFormat|ThermalFormat>
      */
     private static function readLabelOutput(mixed $value): string
@@ -167,24 +214,24 @@ final readonly class ChangeApplier
     }
 
     /**
-     * Comme PATCH /items/{id}.
+     * Modifie une entité comme le ferait un PATCH.
      *
      * @param array<string, mixed> $fields
      *
      * @return string|null la raison d'un refus
      */
-    private function fill(Item $item, array $fields): ?string
+    private function fill(Item|ShoppingLine $entity, array $fields, string $group): ?string
     {
         try {
-            $this->denormalizer->denormalize($fields, Item::class, 'json', [
-                AbstractNormalizer::OBJECT_TO_POPULATE => $item,
-                AbstractNormalizer::GROUPS => ['item:write'],
+            $this->denormalizer->denormalize($fields, $entity::class, 'json', [
+                AbstractNormalizer::OBJECT_TO_POPULATE => $entity,
+                AbstractNormalizer::GROUPS => [$group],
             ]);
         } catch (SerializerException) {
             return 'Cette modification est incomplète.';
         }
 
-        $violations = $this->validator->validate($item);
+        $violations = $this->validator->validate($entity);
 
         return 0 === \count($violations) ? null : (string) $violations->get(0)->getMessage();
     }
@@ -248,6 +295,11 @@ final readonly class ChangeApplier
     private static function fields(mixed $value): array
     {
         return \is_array($value) ? array_filter($value, is_string(...), \ARRAY_FILTER_USE_KEY) : [];
+    }
+
+    private static function readText(mixed $value): string
+    {
+        return \is_string($value) ? trim($value) : '';
     }
 
     private static function readTime(mixed $value): \DateTimeImmutable

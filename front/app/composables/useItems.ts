@@ -1,6 +1,7 @@
 import type { Draft } from '~/lib/draft'
 import { draftChanges, draftOf, toNewItem } from '~/lib/draft'
 import { sameProduct } from '~/lib/scan'
+import { boughtFields, boughtLines, fieldsOf, removedFields, renamedLines, shoppingKey } from '~/lib/shopping'
 import type { StockLine } from '~/lib/stock'
 import { uuidv7 } from '~/lib/uuid'
 
@@ -14,6 +15,7 @@ export function useItems() {
   const { data, store } = useLocal()
   const { load, syncSoon } = useSync()
   const items = computed(() => data.value.items)
+  const shopping = computed(() => data.value.shopping ?? [])
 
   const now = () => ({ id: uuidv7(), at: new Date().toISOString() })
 
@@ -21,6 +23,8 @@ export function useItems() {
     const stamp = now()
     return { ...stamp, kind: 'movement', movement: { id, itemId, type, quantity, occurredAt: stamp.at, device: deviceId() } }
   }
+
+  const shoppingChange = (key: string, name: string, fields: ShoppingFields): Change => ({ ...now(), kind: 'shopping.update', key, name, fields })
 
   async function save(...changes: Change[]) {
     if (!changes.length) return
@@ -31,19 +35,33 @@ export function useItems() {
   /** Change le stock d'un article. */
   const move = (itemId: string, type: NewMovement['type'], quantity: number) => save(movement(itemId, type, quantity))
 
-  /** Change le stock de plusieurs articles, tous ou aucun. */
-  const moveAll = (type: NewMovement['type'], moves: { itemId: string, quantity: number }[]) =>
-    save(...moves.map(({ itemId, quantity }) => movement(itemId, type, quantity)))
+  /** Change le stock de plusieurs articles, tous ou aucun, et rend à la liste de courses des lignes telles qu'elles étaient. */
+  const moveAll = (type: NewMovement['type'], moves: { itemId: string, quantity: number }[], restored: readonly ShoppingLine[] = []) => save(
+    ...moves.map(({ itemId, quantity }) => movement(itemId, type, quantity)),
+    ...restored.map(line => shoppingChange(line.key, line.name, fieldsOf(line))),
+  )
+
+  /** Modifie des lignes de la liste de courses, toutes ou aucune. */
+  const note = (...lines: { name: string, fields: ShoppingFields }[]) => save(...lines.map(({ name, fields }) => shoppingChange(shoppingKey(name), name, { ...fields })))
 
   const creation = (draft: Draft): Change[] =>
     [{ ...now(), kind: 'item.create', item: toNewItem(draft) }, movement(draft.itemId, 'entry', draft.quantity, draft.entryId)]
 
-  /** Crée l'article et son entrée en stock. */
-  const add = (draft: Draft) => save(...creation(draft))
-
-  /** Range et sort plusieurs produits d'un coup, tous ou aucun. Les quantités à sortir sont positives. */
-  const settle = (drafts: Draft[], exits: { itemId: string, quantity: number }[]) =>
-    save(...drafts.flatMap(creation), ...exits.map(({ itemId, quantity }) => movement(itemId, 'exit', -quantity)))
+  /**
+   * Range et sort plusieurs produits d'un coup, tous ou aucun. Les quantités à sortir sont positives.
+   * Ce qu'on range n'est plus à acheter, et `basket` non plus, rangé ou non. Rend les lignes de courses à remettre pour annuler.
+   */
+  async function settle(drafts: Draft[], exits: { itemId: string, quantity: number }[] = [], basket: readonly ShoppingLine[] = []): Promise<ShoppingLine[]> {
+    const stored = boughtLines(shopping.value, drafts.map(({ name }) => name))
+    const left = basket.filter(({ key }) => !stored.some(line => line.key === key))
+    await save(
+      ...drafts.flatMap(creation),
+      ...exits.map(({ itemId, quantity }) => movement(itemId, 'exit', -quantity)),
+      ...stored.map(({ key, name }) => shoppingChange(key, name, { ...boughtFields })),
+      ...left.map(line => shoppingChange(line.key, line.name, removedFields(line, new Date().toISOString()))),
+    )
+    return [...stored, ...left]
+  }
 
   /**
    * Enregistre ce qui a changé depuis `item`. Une nouvelle quantité devient une correction : la quantité comptée
@@ -60,6 +78,8 @@ export function useItems() {
     return save(
       ...edit(item.id, fields),
       ...others.flatMap(other => edit(other.id, draftChanges({ ...draftOf(other), name, category }, other))),
+      ...renamedLines(shopping.value, (items.value ?? []).filter(({ id }) => id !== item.id && !others.some(other => other.id === id)), item.name, name)
+        .map(({ name, fields }) => shoppingChange(shoppingKey(name), name, fields)),
       ...(draft.quantity !== item.quantity && missing ? [movement(item.id, 'correction', missing, draft.entryId)] : []),
     )
   }
@@ -82,5 +102,5 @@ export function useItems() {
     return { saved, undo }
   }
 
-  return { items, load, add, move, moveAll, settle, update, check }
+  return { items, shopping, load, note, move, moveAll, settle, update, check }
 }

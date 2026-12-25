@@ -4,10 +4,11 @@ import type { Account } from '../../shared/types/account'
 import type { Freezer, Household } from '../../shared/types/household'
 import type { Item, Movement } from '../../shared/types/item'
 import type { LabelFormat } from '../../shared/types/label'
+import type { ShoppingLine } from '../../shared/types/shopping'
 import type { Change, SyncNotice } from '../../shared/types/sync'
 import type { SavedSentence } from './dictation'
 import type { KeptMeals } from './meals'
-import { latestMovements, replay, replayLabelFormats } from './replay'
+import { latestMovements, replay, replayLabelFormats, replayShopping } from './replay'
 import type { SyncStore } from './sync'
 
 /** Un changement refusé, ou enregistré autrement que demandé, à montrer jusqu'à ce que la personne l'ait lu. */
@@ -23,6 +24,8 @@ export interface LocalData {
   freezers?: Freezer[]
   /** Seulement les formats d'étiquettes réglés par le foyer. */
   labelFormats?: LabelFormat[]
+  /** Ce que le foyer a noté pour ses courses, une ligne par produit. */
+  shopping?: ShoppingLine[]
   /** Changements à envoyer, dans l'ordre. Ils restent là quand la session se termine. */
   queue: Change[]
   notices: Notice[]
@@ -43,6 +46,8 @@ interface Session {
   freezers: Freezer[]
   /** Absent d'un appareil qui n'a pas synchronisé depuis l'arrivée des étiquettes. */
   labelFormats?: LabelFormat[]
+  /** De même, depuis l'arrivée de la liste de courses. */
+  shopping?: ShoppingLine[]
 }
 
 interface Snapshot {
@@ -141,6 +146,7 @@ export class LocalStore {
       if (session.household && session.cursor !== null) {
         this.data.freezers = session.freezers
         this.data.labelFormats = replayLabelFormats(session.labelFormats ?? [], queue)
+        this.data.shopping = replayShopping(session.shopping ?? [], queue)
         this.data.items = replay(items, queue, session.account.firstName)
       }
     }
@@ -237,7 +243,7 @@ export class LocalStore {
           await db.movements.bulkPut(response.movements)
           await db.notices.bulkPut([...response.refused, ...response.adjusted].flatMap(label))
           await db.queue.where('id').anyOf(sent.map(({ id }) => id)).delete()
-          await db.session.put({ ...session, cursor: response.cursor, freezers: response.freezers, labelFormats: response.labelFormats })
+          await db.session.put({ ...session, cursor: response.cursor, freezers: response.freezers, labelFormats: response.labelFormats, shopping: response.shopping })
         })
         await this.written()
       },
@@ -307,7 +313,10 @@ function withoutOrder({ order: _order, ...change }: Change & { order?: number })
 /** Nomme le produit dans un avis. Un ajout refusé entraîne le refus de son entrée en stock : un seul avis suffit. */
 function labeller(items: readonly Item[], sent: readonly Change[]) {
   const names = new Map(items.map(({ id, name }) => [id, name]))
-  for (const change of sent) if (change.kind === 'item.create') names.set(change.item.id, change.item.name)
+  for (const change of sent) {
+    if (change.kind === 'item.create') names.set(change.item.id, change.item.name)
+    else if (change.kind === 'shopping.update') names.set(targetOf(change), change.name)
+  }
   const targets = new Map(sent.map(change => [change.id, targetOf(change)]))
   const told = new Set<string>()
 
@@ -324,13 +333,18 @@ function labeller(items: readonly Item[], sent: readonly Change[]) {
 
 function targetOf(change: Change): string {
   if (change.kind === 'labelFormat.update') return `labels ${change.output}`
+  if (change.kind === 'shopping.update') return `shopping ${change.key}`
   if (change.kind === 'item.create') return change.item.id
   return change.kind === 'item.update' ? change.itemId : change.movement.itemId
 }
 
-/** Pour la personne, ranger un produit est une seule modification : son entrée en stock n'en est pas une autre. */
+/**
+ * Pour la personne, ranger un produit est une seule modification : son entrée en stock n'en est pas une autre.
+ * La liste de courses non plus ne compte qu'une fois : cocher dix produits au magasin n'est pas dix choses à perdre.
+ */
 export function countChanges(changes: readonly Change[]): number {
-  return changes.filter(change => change.kind !== 'movement' || change.movement.type !== 'entry').length
+  const shopping = changes.some(({ kind }) => kind === 'shopping.update')
+  return changes.filter(change => change.kind !== 'shopping.update' && (change.kind !== 'movement' || change.movement.type !== 'entry')).length + Number(shopping)
 }
 
 export const modifications = (count: number) => `${count} modification${count > 1 ? 's' : ''}`

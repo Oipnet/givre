@@ -1,6 +1,7 @@
 import type { Freezer } from './household'
 import type { Item, ItemFields, Movement, NewItem, NewMovement } from './item'
 import type { LabelFormat } from './label'
+import type { ShoppingFields, ShoppingLine } from './shopping'
 
 /**
  * Un changement fait sur l'appareil, à envoyer au serveur. `id` est un UUID v7 : la réponse le reprend.
@@ -13,6 +14,8 @@ export type Change = { id: string, at: string } & (
   | { kind: 'movement', movement: NewMovement }
   /** Le réglage d'une sortie, entier : le dernier modifié gagne. */
   | { kind: 'labelFormat.update' } & LabelFormat
+  /** Ce qui change sur la liste de courses, pour un produit. Pour chaque champ, le dernier modifié gagne. */
+  | { kind: 'shopping.update', key: string, name: string, fields: ShoppingFields }
 )
 
 export interface SyncRequest {
@@ -52,4 +55,6 @@ export interface SyncResponse {
   freezers: Freezer[]
   /** Toujours tous les formats d'étiquettes réglés par le foyer. Une sortie absente garde le format par défaut. */
   labelFormats: LabelFormat[]
+  /** Toujours tout ce que le foyer a noté pour ses courses. */
+  shopping: ShoppingLine[]
 }

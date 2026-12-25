@@ -33,6 +33,8 @@ const { items, load } = useItems()
 const { connection, sync } = useSync()
 const { products, kept, ideas, people, find, keep, cook } = useMeals()
 
+const { addAll, isListed } = useShopping()
+
 const wish = ref<Wish>('any')
 const asking = ref(false)
 const failure = ref<MealFailure>()
@@ -140,6 +142,8 @@ const age = computed(() => offline.value && kept.value ? `Hors ligne, ${describe
     <UxRecette
       :extras="idea.extras"
       :etapes="idea.steps"
+      :sur-liste="idea.extras.every(isListed)"
+      @acheter="addAll(idea.extras, `Pour : ${idea.name}`)"
     />
     <template #pied>
       <UxPile espace="serre">

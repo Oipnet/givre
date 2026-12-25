@@ -1,6 +1,8 @@
 import type { Item, Movement } from '../../shared/types/item'
 import type { LabelFormat } from '../../shared/types/label'
+import type { ShoppingLine } from '../../shared/types/shopping'
 import type { Change } from '../../shared/types/sync'
+import { emptyLine } from './shopping'
 
 /**
  * Rejoue la file des changements sur les articles donnés par le serveur : c'est le stock à montrer.
@@ -10,7 +12,7 @@ export function replay(items: readonly Item[], changes: readonly Change[], first
   const shown = new Map(items.map(item => [item.id, item]))
 
   for (const change of changes) {
-    if (change.kind === 'labelFormat.update') continue
+    if (change.kind === 'labelFormat.update' || change.kind === 'shopping.update') continue
     if (change.kind === 'item.create') {
       const { item } = change
       if (!shown.has(item.id)) shown.set(item.id, { ...item, addedBy: firstName, quantity: 0, balance: 0, photoId: null, checkedAt: null, movedAt: null })
@@ -35,6 +37,17 @@ export function replayLabelFormats(formats: readonly LabelFormat[], changes: rea
   const shown = new Map(formats.map(format => [format.output, format]))
   for (const change of changes) {
     if (change.kind === 'labelFormat.update') shown.set(change.output, { output: change.output, format: change.format } as LabelFormat)
+  }
+  return [...shown.values()]
+}
+
+/** Rejoue de même la liste de courses. */
+export function replayShopping(lines: readonly ShoppingLine[], changes: readonly Change[]): ShoppingLine[] {
+  const shown = new Map(lines.map(line => [line.key, line]))
+  for (const change of changes) {
+    if (change.kind !== 'shopping.update') continue
+    const { key, name, fields } = change
+    shown.set(key, { ...shown.get(key) ?? { ...emptyLine(name), key }, ...fields })
   }
   return [...shown.values()]
 }

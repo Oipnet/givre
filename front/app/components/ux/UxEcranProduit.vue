@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { categoryNames } from '~/lib/categories'
 import { longDate } from '~/lib/dates'
+import { MAX_QUANTITY } from '~/lib/draft'
 import { shortCode } from '~/lib/labels'
 import { deadline } from '~/lib/stock'
 
@@ -30,6 +31,11 @@ onMounted(() => household.value && loading.submit())
 
 const { message, undo } = useUndo()
 const { takeOut, putBack } = useExit()
+const { minimumOf, setMinimum } = useShopping()
+const minimum = computed({
+  get: () => minimumOf(line.value?.name ?? ''),
+  set: count => line.value && setMinimum(line.value.name, count),
+})
 const photoChange = useSubmission((action: () => Promise<void>) => action())
 
 const details = computed(() => {
@@ -124,6 +130,19 @@ function takeOne() {
       >
         Étiquette
       </UxBouton>
+      <UxCarte titre="Garder au moins">
+        <template #action>
+          <UxQuantite
+            v-model="minimum"
+            libelle="Garder au moins"
+            :min="0"
+            :max="MAX_QUANTITY"
+          />
+        </template>
+        <UxTexte niveau="discret">
+          {{ minimum ? 'En dessous, il va sur la liste de courses.' : 'Sans minimum, il ne va jamais seul sur la liste de courses.' }}
+        </UxTexte>
+      </UxCarte>
       <UxPhoto
         :source="photo"
         :description="line.name"
