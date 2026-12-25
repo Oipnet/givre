@@ -1,9 +1,13 @@
+import type { ScannedProduct } from '~/lib/scan'
+import { planExit } from '~/lib/scan'
 import type { StockLine } from '~/lib/stock'
 import { lineOf } from '~/lib/stock'
+import { placeName } from '~/lib/suggestions'
 
 /** La sortie « −1 » et son contraire : chacun agit tout de suite, et « Annuler » reste proposé quelques secondes. */
 export function useExit() {
-  const { items, move } = useItems()
+  const { items, move, moveAll } = useItems()
+  const { freezers } = useFreezers()
   const { offer, warn } = useUndo()
 
   /** Sort une unité du lot le plus urgent. */
@@ -35,5 +39,21 @@ export function useExit() {
     await saved.catch(() => warn(`${name} : la correction n’a pas été enregistrée. Réessayez.`))
   }
 
-  return { takeOut, putBack }
+  /** Sort un produit scanné, le plus ancien d'abord, dans tous les tiroirs. S'il en reste moins que demandé, tout sort. */
+  async function takeOutOldest({ name, lots, quantity: stock }: ScannedProduct, asked: number) {
+    const plan = planExit(lots, asked)
+    if (!plan.length) return
+    const saved = moveAll('exit', plan.map(({ itemId, quantity }) => ({ itemId, quantity: -quantity })))
+
+    const quantity = Math.min(asked, stock)
+    const places = new Set(plan.map(({ itemId }) => placeName(freezers.value ?? [], lots.find(({ id }) => id === itemId)?.compartmentId)))
+    const from = places.size === 1 ? [...places][0] : `${places.size} tiroirs`
+    offer(`Sorti de ${from} : ${quantity} × ${name}, ${stock > quantity ? `il en reste ${stock - quantity}` : 'il n’en reste plus'}`, async () => {
+      await saved
+      await moveAll('correction', plan)
+    })
+    await saved.catch(() => warn(`${name} : la sortie n’a pas été enregistrée. Réessayez.`))
+  }
+
+  return { takeOut, takeOutOldest, putBack }
 }

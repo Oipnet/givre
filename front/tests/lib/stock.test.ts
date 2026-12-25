@@ -33,6 +33,7 @@ const item = (name: string, compartmentId: string, bestBefore: string, quantity 
   quantity,
   balance: quantity,
   photoId: null,
+  barcode: null,
 })
 
 describe('stockByCompartment', () => {

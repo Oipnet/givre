@@ -3,16 +3,21 @@ import { categoryNames } from '~/lib/categories'
 import { longDate } from '~/lib/dates'
 import type { Draft } from '~/lib/draft'
 import { draftBestBefore, draftErrors, MAX_QUANTITY, newDraft } from '~/lib/draft'
-import { lineOf } from '~/lib/stock'
+import { readBarcode } from '~/lib/scan'
 import { describeProduct } from '~/lib/suggestions'
 
 /**
  * Vérifier un produit, puis le ranger. Tout est deviné d'avance : un appui suffit pour un produit connu.
  * Une page sur téléphone, un UxVolet à côté du stock sur grand écran.
  */
-const { nom, quantite = 1 } = defineProps<{
+const { nom, quantite = 1, code = '', categorie, poids } = defineProps<{
   nom: string
   quantite?: number
+  /** Le code-barres scanné, gardé avec le produit : le prochain scan le reconnaîtra. */
+  code?: string
+  /** La catégorie et le poids donnés par le scan. */
+  categorie?: Category
+  poids?: number
 }>()
 
 /** Le produit est enregistré, et « Annuler » proposé. */
@@ -22,13 +27,14 @@ const asked = computed(() => quantite > 1 ? `${quantite} ${nom}` : nom)
 
 const { household } = useHousehold()
 const { freezers } = useFreezers()
-const { items, load, add, move } = useItems()
-const { offer } = useUndo()
+const { items, load } = useItems()
+const { putAway } = useEntry()
 
 const draft = ref<Draft>()
 const loading = useSubmission(async () => {
   await load()
-  draft.value = newDraft(describeProduct(nom, { items: items.value ?? [], freezers: freezers.value ?? [] }), quantite)
+  const suggestion = describeProduct(nom, { items: items.value ?? [], freezers: freezers.value ?? [] }, categorie)
+  draft.value = newDraft({ ...suggestion, weight: poids, barcode: readBarcode(code) }, quantite)
 })
 onMounted(() => household.value && loading.submit())
 
@@ -37,19 +43,11 @@ const advisedOn = computed(() => draft.value ? draftBestBefore(draft.value) : ''
 const checked = ref(false)
 const errors = computed(() => checked.value && draft.value ? draftErrors(draft.value) : {})
 
-const chosenFreezer = useState('chosen-freezer', () => '')
 const saving = useSubmission(async () => {
   checked.value = true
   if (!draft.value || Object.keys(errors.value).length) return
 
-  const { itemId, name, quantity, compartmentId } = draft.value
-  await add(draft.value)
-  const freezer = freezers.value?.find(({ compartments }) => compartments.some(({ id }) => id === compartmentId))
-  const compartment = freezer?.compartments.find(({ id }) => id === compartmentId)
-  chosenFreezer.value = freezer?.id ?? ''
-  // Un même produit déjà dans ce tiroir se cumule : le message dit le total.
-  const total = lineOf(items.value ?? [], itemId)?.quantity ?? quantity
-  offer(`Rangé dans ${compartment?.name} : ${quantity} × ${name.trim()}${total > quantity ? `, ${total} en tout` : ''}`, () => move(itemId, 'correction', -quantity))
+  await putAway(draft.value)
   emit('range')
 })
 const failure = computed(() => saving.errors.value.message
@@ -62,7 +60,7 @@ const failure = computed(() => saving.errors.value.message
     <template #entete>
       <UxEntete
         titre="C’est bien ça&nbsp;?"
-        :retour="{ path: '/', query: { q: asked } }"
+        :retour="code ? '/scanner' : { path: '/', query: { q: asked } }"
       />
     </template>
 

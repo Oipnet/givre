@@ -111,6 +111,7 @@ export async function openWith(page: Page, stock: { name: string, quantity: numb
       bestBefore: `2030-01-0${index + 1}`,
       bestBeforeManual: true,
       weight: null,
+      barcode: null,
     }
     const entry: NewMovement = { id: uuidv7(), itemId: item.id, type: 'entry', quantity, occurredAt: new Date().toISOString(), device: uuidv7() }
     expect((await page.request.post('/api/items', { headers, data: item })).ok()).toBe(true)

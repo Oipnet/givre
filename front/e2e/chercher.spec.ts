@@ -29,6 +29,7 @@ async function openStock(page: Page) {
     quantity,
     balance: quantity,
     photoId: null,
+    barcode: null,
   })
   await answerSync(page, {
     freezers,
