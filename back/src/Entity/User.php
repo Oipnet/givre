@@ -18,9 +18,17 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Table(name: 'app_user')]
 class User implements UserInterface, PasswordAuthenticatedUserInterface
 {
+    private const string DEFAULT_TIME_ZONE = 'Europe/Paris';
+
     #[ORM\Id]
     #[ORM\Column(type: UuidType::NAME)]
     private Uuid $id;
+
+    /**
+     * Celui du dernier appareil ouvert qui reçoit les notifications.
+     */
+    #[ORM\Column(length: 64, options: ['default' => self::DEFAULT_TIME_ZONE])]
+    private string $timeZone = self::DEFAULT_TIME_ZONE;
 
     public function __construct(
         #[ORM\Column(length: 180, unique: true)]
@@ -46,6 +54,16 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function getFirstName(): string
     {
         return $this->firstName;
+    }
+
+    public function getTimeZone(): string
+    {
+        return $this->timeZone;
+    }
+
+    public function setTimeZone(string $timeZone): void
+    {
+        $this->timeZone = $timeZone;
     }
 
     /**

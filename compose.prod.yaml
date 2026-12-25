@@ -1,17 +1,23 @@
 # Production : docker compose --env-file .env.prod -f compose.yaml -f compose.prod.yaml up -d --build
+x-symfony: &symfony
+  APP_SECRET: ${APP_SECRET:?Générer un secret}
+  JWT_SECRET: ${JWT_SECRET:?Générer un secret}
+  DEFAULT_URI: ${PUBLIC_URL:?Indiquer l'adresse de l'appli}
+  MAILER_DSN: ${MAILER_DSN:?Indiquer le serveur d'envoi des emails}
+  MAILER_FROM: ${MAILER_FROM:?Indiquer l'expéditeur des emails}
+  DATABASE_URL: postgresql://givre:${POSTGRES_PASSWORD:?Générer un mot de passe}@database:5432/givre?serverVersion=18&charset=utf8
+  # Facultatives : sans elles, l'appli ne propose pas les notifications.
+  VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+  VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+
 services:
   app:
     build:
       target: prod
     restart: unless-stopped
     environment:
+      <<: *symfony
       SERVER_NAME: ${SERVER_NAME:?Indiquer le nom de domaine}
-      APP_SECRET: ${APP_SECRET:?Générer un secret}
-      JWT_SECRET: ${JWT_SECRET:?Générer un secret}
-      DEFAULT_URI: ${PUBLIC_URL:?Indiquer l'adresse de l'appli}
-      MAILER_DSN: ${MAILER_DSN:?Indiquer le serveur d'envoi des emails}
-      MAILER_FROM: ${MAILER_FROM:?Indiquer l'expéditeur des emails}
-      DATABASE_URL: postgresql://givre:${POSTGRES_PASSWORD:?Générer un mot de passe}@database:5432/givre?serverVersion=18&charset=utf8
     ports:
       - '80:80'
       - '443:443'
@@ -19,6 +25,12 @@ services:
     volumes:
       - caddy_data:/data
       - caddy_config:/config
+
+  reminders:
+    build:
+      target: prod
+    restart: unless-stopped
+    environment: *symfony
 
   front:
     build:
