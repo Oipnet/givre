@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { RouteLocationRaw } from 'vue-router'
 import { categoryNames } from '~/lib/categories'
-import { describeConnection, modifications } from '~/lib/local'
+import { describeConnection, describeUnsent } from '~/lib/local'
 import type { Filter } from '~/lib/search'
 import type { StockLine } from '~/lib/stock'
 import type { Suggestion } from '~/lib/suggestions'
@@ -12,7 +12,7 @@ import { placeName, readQuantity, suggestProducts, writtenProduct } from '~/lib/
 /**
  * Les congélateurs, comme si on ouvrait la porte : leurs tiroirs et ce qu'ils contiennent.
  * Sur téléphone, celui de l'onglet choisi ; sur grand écran, tous côte à côte.
- * Sur grand écran, la fiche (`/?produit=…`) et le rangement (`/?nom=…`) s'ouvrent dans un volet, à côté du stock.
+ * Sur grand écran, la fiche (`/?produit=…`), le rangement (`/?nom=…`) et la dictée (`/?dictee`) s'ouvrent dans un volet, à côté du stock.
  * La recherche (`/?q=…`) n'est pas une autre page :
  * le champ du bas reste en place, sinon le clavier de l'iPhone se fermerait à l'ouverture.
  */
@@ -24,6 +24,7 @@ const { freezers } = useFreezers()
 const { items, load } = useItems()
 const { connection, waiting, sync } = useSync()
 const { data, store } = useLocal()
+const { sentences, forget } = useDictation()
 
 const loading = useSubmission(load)
 onMounted(() => household.value && loading.submit())
@@ -53,12 +54,13 @@ const rooms = computed(() => {
   }))
 })
 
-/** Se déconnecter efface les données de l'appareil : s'il reste des modifications à envoyer, la personne doit le savoir. */
+/** Se déconnecter efface les données de l'appareil : s'il reste des modifications ou des phrases, la personne doit le savoir. */
+const unsent = computed(() => describeUnsent(waiting.value, sentences.value.length))
 const leaveAnyway = ref(false)
 const leaving = useSubmission(async () => {
-  if (waiting.value && !leaveAnyway.value) {
+  if (unsent.value && !leaveAnyway.value) {
     await sync().catch(() => {})
-    leaveAnyway.value = waiting.value > 0
+    leaveAnyway.value = unsent.value !== ''
     if (leaveAnyway.value) return
   }
   await logout()
@@ -124,30 +126,33 @@ const searchState = () => searching.value
   : {}
 
 const wide = useWideScreen()
-/** Ce que montre le volet : la fiche d'un produit, ou un produit à ranger. */
+/** Ce que montre le volet : la fiche d'un produit, un produit à ranger, ou la dictée d'une phrase, nouvelle (vide) ou gardée. */
 const sheet = computed(() => ({
   product: String(route.query.produit ?? ''),
   name: String(route.query.nom ?? ''),
   quantity: Number(route.query.quantite) || undefined,
+  sentence: route.query.dictee === undefined ? undefined : String(route.query.dictee ?? ''),
 }))
-const sheetOpen = computed(() => sheet.value.product !== '' || sheet.value.name !== '')
+const sheetOpen = computed(() => sheet.value.product !== '' || sheet.value.name !== '' || sheet.value.sentence !== undefined)
 const closeSheet = () => navigateTo({ query: searchState() }, { replace: true })
 
-const pageOf = ({ product, name, quantity }: typeof sheet.value): RouteLocationRaw => product
-  ? `/produits/${product}`
-  : { path: '/ajouter', query: { nom: name, quantite: quantity } }
+function pageOf({ product, name, quantity, sentence }: typeof sheet.value): RouteLocationRaw {
+  if (product) return `/produits/${product}`
+  if (sentence !== undefined) return { path: '/dicter', query: { phrase: sentence || undefined } }
+  return { path: '/ajouter', query: { nom: name, quantite: quantity } }
+}
 
 async function show(next: Partial<typeof sheet.value>) {
   await opening
-  const { product = '', name = '', quantity } = next
+  const { product = '', name = '', quantity, sentence } = next
   if (wide.value) {
     // Passer d'un produit à l'autre n'allonge pas l'historique : le retour ferme le volet.
-    const query = { ...searchState(), produit: product || undefined, nom: name || undefined, quantite: quantity }
+    const query = { ...searchState(), produit: product || undefined, nom: name || undefined, quantite: quantity, dictee: sentence }
     return navigateTo({ query }, { replace: sheetOpen.value })
   }
   // Le retour retrouve la recherche telle quelle.
   if (searching.value) await navigateTo({ query: searchState() }, { replace: true })
-  await navigateTo(pageOf({ product, name, quantity }))
+  await navigateTo(pageOf({ product, name, quantity, sentence }))
 }
 
 // Fenêtre rétrécie, ou adresse ouverte sur un téléphone : pas de place pour le volet, la page le remplace.
@@ -201,6 +206,8 @@ watch(searching, (open) => {
             <UxBarreAction
               v-model="query"
               entete
+              dictee
+              @dicter="show({ sentence: '' })"
               @ecrire="searchFromHeader"
               @valider="writing && choose(asked.name)"
             />
@@ -230,6 +237,15 @@ watch(searching, (open) => {
       action="Compris"
       @agir="store.dismiss(notice.id)"
     />
+    <template v-if="!searching">
+      <UxPhraseEnAttente
+        v-for="sentence in sentences"
+        :key="sentence.id"
+        :phrase="sentence"
+        @ouvrir="show({ sentence: sentence.id })"
+        @supprimer="forget(sentence)"
+      />
+    </template>
     <template v-if="searching">
       <!-- Sur téléphone, la réponse est dans l'en-tête. -->
       <UxSelonEcran sur="ordinateur">
@@ -331,8 +347,8 @@ watch(searching, (open) => {
       </template>
       <UxErreur :texte="leaving.errors.value.message" />
       <UxEncart
-        v-if="leaveAnyway && waiting"
-        :texte="`${modifications(waiting)} en attente. Si vous vous déconnectez maintenant, tout ce qui n’est pas envoyé sera perdu.`"
+        v-if="leaveAnyway && unsent"
+        :texte="`${unsent} en attente. Si vous vous déconnectez maintenant, tout ce qui n’est pas envoyé sera perdu.`"
         action="Se déconnecter quand même"
         refus="Rester"
         :desactive="leaving.pending.value"
@@ -354,14 +370,19 @@ watch(searching, (open) => {
       #volet
     >
       <UxVolet
-        :key="sheet.product || sheet.name"
-        :libelle="sheet.product ? 'Fiche du produit' : 'Produit à ranger'"
+        :key="sheet.product || sheet.name || `dictee-${sheet.sentence}`"
+        :libelle="sheet.product ? 'Fiche du produit' : sheet.name ? 'Produit à ranger' : 'Dictée'"
         @fermer="closeSheet"
       >
         <UxEcranProduit
           v-if="sheet.product"
           :id="sheet.product"
           @fini="closeSheet"
+        />
+        <UxEcranDictee
+          v-else-if="sheet.sentence !== undefined"
+          :phrase="sheet.sentence"
+          @fini="closeSearch"
         />
         <UxEcranRangement
           v-else
@@ -392,6 +413,8 @@ watch(searching, (open) => {
       <UxBarreAction
         v-model="query"
         scan
+        dictee
+        @dicter="show({ sentence: '' })"
         @scanner="navigateTo('/scanner')"
         @ecrire="search"
         @valider="writing && choose(asked.name)"

@@ -1,10 +1,12 @@
 # yaml-language-server: $schema=../schema.json
-# Utilisés par App\Security\AuthenticationThrottler.
 rate_limiter:
     limiters:
+        # Les trois « auth_ » : App\Security\AuthenticationThrottler.
         # Par adresse IP, toutes demandes confondues.
         auth_client: { policy: sliding_window, limit: '%env(int:AUTH_CLIENT_LIMIT)%', interval: '15 minutes' }
         # Par email et adresse IP.
         auth_password: { policy: sliding_window, limit: 5, interval: '1 minute' }
         # Par email : nombre de messages envoyés.
         auth_email: { policy: sliding_window, limit: 5, interval: '15 minutes' }
+        # Par personne : phrases envoyées à Claude, par App\State\ReadDictationProcessor.
+        dictation: { policy: sliding_window, limit: 60, interval: '1 hour' }

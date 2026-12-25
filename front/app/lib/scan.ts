@@ -25,7 +25,8 @@ export interface ScannedProduct extends Suggestion {
   lots: Item[]
 }
 
-const byAge = (a: Item, b: Item) =>
+/** Le plus ancien d’abord. */
+export const byAge = (a: Item, b: Item) =>
   a.frozenOn.localeCompare(b.frozenOn) || a.bestBefore.localeCompare(b.bestBefore) || a.id.localeCompare(b.id)
 
 /**

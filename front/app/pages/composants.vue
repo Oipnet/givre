@@ -29,6 +29,12 @@ const propositions = [
 ]
 const photo = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 240"><path fill="#9AD4FF" d="M0 0h400v240H0z"/><path fill="#0B47C9" d="M80 90h240v90a30 30 0 0 1-30 30H110a30 30 0 0 1-30-30z"/></svg>')}`
 const article = ref(newDraft({ name: 'Lasagnes', category: 'homemade', compartmentId: 'haut', quantity: 0 }))
+const congelateursArticle = [{ id: 'garage', name: 'Garage', compartments: [{ id: 'haut', name: 'Tiroir 1 (haut)' }] }]
+const phrase = ref('3 steaks hachés et un sac de haricots verts')
+const sortis = ref(2)
+const lotSteaks: Item = { id: 'steaks', compartmentId: 'haut', name: 'Steaks hachés', category: 'meat', frozenOn: '2026-10-03', bestBefore: '2027-01-03', bestBeforeManual: false, weight: null, addedBy: null, quantity: 4, balance: 4, photoId: null, barcode: null }
+const aRanger = ref(newDraft({ name: 'Petits pois', category: 'vegetables', compartmentId: 'haut', quantity: 0 }))
+const deplie = ref(false)
 const jours = [
   {
     titre: 'Aujourd’hui',
@@ -260,6 +266,48 @@ function deplacer(index: number, vers: number) {
     />
 
     <UxTexte niveau="section">
+      Dictée
+    </UxTexte>
+    <UxZoneTexte
+      v-model="phrase"
+      libelle="Ce que vous rangez ou sortez"
+      aide="Entrée valide."
+    />
+    <UxPhraseEnAttente :phrase="{ id: 'attente', text: phrase }" />
+    <UxPhraseEnAttente :phrase="{ id: 'prete', text: phrase, products: [] }" />
+    <UxCarteSortie
+      v-model="sortis"
+      dit="steaks"
+      nom="Steaks hachés"
+      :choix="['Steaks hachés', 'Steaks de thon']"
+      :lots="[{ item: lotSteaks, quantity: sortis }]"
+      :stock="4"
+      :demande="sortis"
+      :congelateurs="congelateursArticle"
+    />
+    <UxCarteSortie
+      v-model="sortis"
+      dit="Pizza"
+      nom=""
+      :choix="[]"
+      :lots="[]"
+      :stock="0"
+      :demande="1"
+      :congelateurs="[]"
+    />
+    <UxCarteRangement
+      v-model="aRanger"
+      v-model:ouverte="deplie"
+      :congelateurs="congelateursArticle"
+      :erreurs="{}"
+    />
+    <UxSelonEcran sur="ordinateur">
+      <UxVolet libelle="Exemple de dictée">
+        <UxEcoute :phrase="phrase" />
+      </UxVolet>
+    </UxSelonEcran>
+
+    <UxTexte niveau="section">
       Fiche et historique
     </UxTexte>
     <UxFiche
@@ -277,7 +325,7 @@ function deplacer(index: number, vers: number) {
     <UxFormulaire>
       <UxChampsArticle
         v-model="article"
-        :congelateurs="[{ id: 'garage', name: 'Garage', compartments: [{ id: 'haut', name: 'Tiroir 1 (haut)' }] }]"
+        :congelateurs="congelateursArticle"
         :erreurs="{ weight: 'Écrivez un nombre de grammes, comme 500.' }"
       />
     </UxFormulaire>
