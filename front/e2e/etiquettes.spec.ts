@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { inflateSync } from 'node:zlib'
 import { expect, test } from '@playwright/test'
-import { openWith } from './helpers'
+import { countWaiting, openWith } from './helpers'
 
 /** Garde les PDF produits, au lieu de les ouvrir. */
 async function catchPdf(page: Page) {
@@ -37,14 +37,17 @@ async function readPdf(page: Page) {
   }))
 }
 
+const drawer = (page: Page) => page.getByRole('region', { name: 'Tiroir 1 (haut)' })
+
 const openLabel = async (page: Page, name: RegExp) => {
-  await page.getByRole('region', { name: 'Tiroir 1 (haut)' }).getByRole('button', { name }).first().click()
+  await drawer(page).getByRole('button', { name }).first().click()
   await page.getByRole('link', { name: 'Étiquette' }).click()
 }
 
 test('imprimer les étiquettes d’un plat, sans réseau, à partir d’une case libre', async ({ page }) => {
   await catchPdf(page)
   await openWith(page, [{ name: 'Lasagnes', quantity: 2 }])
+  await expect(drawer(page)).toContainText('Lasagnes')
   await page.route('**/api/**', route => route.abort())
   await openLabel(page, /Lasagnes/)
 
@@ -89,10 +92,14 @@ test('régler les formats du foyer, qui servent ensuite aux étiquettes', async 
   await expect(page.getByText('Trop petit pour un QR code lisible')).toBeVisible()
   await page.getByRole('button', { name: 'Enregistrer' }).click()
 
-  // Les réglages viennent maintenant du serveur, comme pour les autres membres.
   await expect(page.getByRole('button', { name: 'Planche A4 24 par feuille' })).toBeVisible()
-  const synchronized = page.waitForResponse(/\/sync$/)
-  await page.reload()
-  expect((await (await synchronized).json()).labelFormats).toMatchObject([{ output: 'sheet', format: { rows: 8 } }, { output: 'thermal', format: { width: 30, height: 15 } }])
+  // Le serveur les donne ensuite aux autres membres.
+  await expect.poll(() => countWaiting(page)).toBe(0)
+  const [household] = await (await page.request.get('/api/households')).json()
+  const answer = await page.request.post(`/api/households/${household.id}/sync`, {
+    headers: { origin: new URL(page.url()).origin },
+    data: { since: null, sentAt: new Date().toISOString(), changes: [] },
+  })
+  expect((await answer.json()).labelFormats).toMatchObject([{ output: 'sheet', format: { rows: 8 } }, { output: 'thermal', format: { width: 30, height: 15 } }])
   await expect(page.getByRole('button', { name: 'Thermique 30 × 15 mm' })).toBeVisible()
 })
