@@ -35,6 +35,20 @@ docker run --rm -p 127.0.0.1:8092:3000 --network givre_default -e NUXT_SYMFONY_U
 
 Utiliser Chrome ou Edge : Safari refuse la connexion sans HTTPS. Les liens des emails mènent au port habituel ; se connecter avec un mot de passe, ou remplacer le port dans le lien. Sur un téléphone, il faut une adresse en HTTPS.
 
+## Essayer les notifications
+
+Créer des clés, et les copier dans `back/.env.local`, ignoré par git :
+
+```sh
+docker compose exec app php bin/console app:vapid:generate
+```
+
+Lancer ensuite l'appli construite, comme ci-dessus, et activer les notifications dans « Notre foyer ». Le rappel part le lundi à 18 h, s'il y a un produit à finir. Pour l'avancer à la minute qui vient :
+
+```sh
+docker compose exec database psql -U app app -c "UPDATE reminder SET next_at = now() WHERE type = 'to_finish'"
+```
+
 ## Mettre en production
 
 Sur un serveur avec Docker, dont le nom de domaine pointe vers lui et dont les ports 80 et 443 sont libres :
@@ -51,3 +65,13 @@ Caddy obtient et renouvelle le certificat HTTPS. Les migrations passent au déma
 Si un autre serveur web occupe déjà les ports 80 et 443, il faut adapter `ports` dans `compose.prod.yaml` et mettre `SERVER_NAME=:80`, pour laisser ce serveur gérer le HTTPS.
 
 Le mot de passe de PostgreSQL n'est lu qu'à la création de la base : le changer ensuite dans `.env.prod` ne suffit pas.
+
+### Envoyer des notifications
+
+Une fois `.env.prod` rempli, créer les clés, les copier dans `.env.prod`, puis relancer la commande de démarrage :
+
+```sh
+docker compose --env-file .env.prod -f compose.yaml -f compose.prod.yaml run --rm --no-deps app php bin/console app:vapid:generate
+```
+
+Garder ces clés : si elles changent, un appareil ne reçoit plus rien avant la prochaine ouverture de l'appli.

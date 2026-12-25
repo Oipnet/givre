@@ -15,6 +15,14 @@ services:
     volumes:
       - ./back:/app
 
+  reminders:
+    build:
+      target: dev
+    environment:
+      DEFAULT_URI: http://localhost:${APP_PORT:-8080}
+    volumes:
+      - ./back:/app
+
   front:
     build:
       target: dev

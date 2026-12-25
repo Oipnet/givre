@@ -11,6 +11,8 @@ export default defineConfig({
     locale: 'fr-FR',
     timezoneId: 'Europe/Paris',
     trace: 'on-first-retry',
+    // Chromium complet : la version allégée, choisie par défaut, n'affiche pas les notifications.
+    channel: 'chromium',
     launchOptions: { executablePath: process.env.CHROMIUM_PATH },
   },
   projects: [
