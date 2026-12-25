@@ -14,6 +14,9 @@ use Symfony\Component\Uid\Uuid;
 
 final class SynchronizationTest extends ApiTestCase
 {
+    private const array SHEET = ['columns' => 3, 'rows' => 7, 'width' => 63.5, 'height' => 38.1, 'marginTop' => 15.15, 'marginLeft' => 7.25, 'gapX' => 2.5, 'gapY' => 0];
+    private const array THERMAL = ['width' => 50, 'height' => 30, 'padding' => 2];
+
     private User $camille;
     private User $dominique;
     private Household $household;
@@ -171,8 +174,32 @@ final class SynchronizationTest extends ApiTestCase
         yield 'nom vide' => [['kind' => 'item.update', 'at' => $at, 'fields' => ['name' => ' ']], 'Donnez un nom à l’article.'];
         yield 'nom absent' => [['kind' => 'item.update', 'at' => $at, 'fields' => ['name' => null]], 'Cette modification est incomplète.'];
         yield 'date illisible' => [['kind' => 'item.update', 'at' => $at, 'fields' => ['frozenOn' => 'hier matin']], 'Cette modification est incomplète.'];
+        yield 'étiquette d’une sortie inconnue' => [['kind' => 'labelFormat.update', 'at' => $at, 'output' => 'photo'], 'Cette modification est inconnue. Mettez Givre à jour.'];
+        yield 'étiquette incomplète' => [['kind' => 'labelFormat.update', 'at' => $at, 'output' => 'thermal', 'format' => ['width' => 62]], 'Cette modification est incomplète.'];
+        yield 'planche trop large' => [['kind' => 'labelFormat.update', 'at' => $at, 'output' => 'sheet', 'format' => [...self::SHEET, 'marginLeft' => 20]], 'Ces étiquettes dépassent de la feuille A4.'];
         yield 'sans heure' => [['kind' => 'item.update', 'fields' => ['name' => 'Steaks']], 'Cette modification n’a pas d’heure.'];
         yield 'heure illisible' => [['kind' => 'item.update', 'at' => 'midi pile', 'fields' => ['name' => 'Steaks']], 'Cette modification n’a pas d’heure.'];
+    }
+
+    public function testLesFormatsDEtiquettesSontPartagesEtLeDernierRegleGagne(): void
+    {
+        $change = static fn (string $output, array $format, string $at): array => [
+            'id' => Uuid::v7()->toRfc4122(), 'kind' => 'labelFormat.update', 'output' => $output, 'format' => $format, 'at' => new \DateTimeImmutable($at)->format(\DATE_ATOM),
+        ];
+        self::assertSame([], $this->sync($this->camille)['labelFormats']);
+
+        $this->sync($this->camille, null, [$change('sheet', self::SHEET, '-1 minute'), $change('thermal', self::THERMAL, '-1 minute')]);
+        $answer = $this->sync($this->dominique, null, [
+            $change('sheet', [...self::SHEET, 'rows' => 6], '-1 hour'),
+            $change('thermal', [...self::THERMAL, 'padding' => 1.5], '-1 second'),
+        ]);
+
+        self::assertSame([], $answer['refused']);
+        self::assertEquals([['output' => 'sheet', 'format' => self::SHEET], ['output' => 'thermal', 'format' => [...self::THERMAL, 'padding' => 1.5]]], $answer['labelFormats']);
+
+        $outsider = self::createUser('voisin@example.com', 'Voisin');
+        $elsewhere = self::createHousehold($outsider);
+        self::assertSame([], $this->sync($outsider, household: $elsewhere)['labelFormats']);
     }
 
     public function testUnTiroirRetireEntreTempsNeFaitPasPerdreLeProduit(): void
@@ -359,7 +386,7 @@ final class SynchronizationTest extends ApiTestCase
     /**
      * @param list<array<string, mixed>> $changes
      *
-     * @return array{cursor: string, reset: bool, refused: list<array{id: string, message: string}>, adjusted: list<array{id: string, message: string}>, items: list<array<string, mixed>>, movements: list<array<string, mixed>>, freezers: list<array<string, mixed>>}
+     * @return array{cursor: string, reset: bool, refused: list<array{id: string, message: string}>, adjusted: list<array{id: string, message: string}>, items: list<array<string, mixed>>, movements: list<array<string, mixed>>, freezers: list<array<string, mixed>>, labelFormats: list<array<string, mixed>>}
      */
     private function sync(User $user, ?string $since = null, array $changes = [], string $sentAt = 'now', ?Household $household = null): array
     {
@@ -368,7 +395,7 @@ final class SynchronizationTest extends ApiTestCase
         ]);
         self::assertResponseStatusCodeSame(200);
 
-        /** @var array{cursor: string, reset: bool, refused: list<array{id: string, message: string}>, adjusted: list<array{id: string, message: string}>, items: list<array<string, mixed>>, movements: list<array<string, mixed>>, freezers: list<array<string, mixed>>} $answer */
+        /** @var array{cursor: string, reset: bool, refused: list<array{id: string, message: string}>, adjusted: list<array{id: string, message: string}>, items: list<array<string, mixed>>, movements: list<array<string, mixed>>, freezers: list<array<string, mixed>>, labelFormats: list<array<string, mixed>>} $answer */
         $answer = $response->toArray();
 
         return $answer;

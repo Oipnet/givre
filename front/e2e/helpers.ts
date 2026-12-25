@@ -78,6 +78,7 @@ export function answerSync(page: Page, response: Partial<SyncResponse> | ((chang
       items: [],
       movements: [],
       freezers: [],
+      labelFormats: [],
       ...(typeof response === 'function' ? response(changes) : response),
     }
     return route.fulfill({ json })

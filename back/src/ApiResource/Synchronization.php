@@ -30,11 +30,12 @@ use App\State\SynchronizeProcessor;
 final readonly class Synchronization
 {
     /**
-     * @param list<array{id: string, message: string}> $refused   changements refusés, à ne pas renvoyer
-     * @param list<array{id: string, message: string}> $adjusted  changements enregistrés autrement que demandé
-     * @param array<mixed>                             $items     articles changés, comme dans la liste du foyer
-     * @param array<mixed>                             $movements mouvements nouveaux, comme dans l'historique
-     * @param array<mixed>                             $freezers  tous les congélateurs, dans l'ordre
+     * @param list<array{id: string, message: string}>                      $refused      changements refusés, à ne pas renvoyer
+     * @param list<array{id: string, message: string}>                      $adjusted     changements enregistrés autrement que demandé
+     * @param array<mixed>                                                  $items        articles changés, comme dans la liste du foyer
+     * @param array<mixed>                                                  $movements    mouvements nouveaux, comme dans l'historique
+     * @param array<mixed>                                                  $freezers     tous les congélateurs, dans l'ordre
+     * @param list<array{output: string, format: array<string, int|float>}> $labelFormats formats d'étiquettes réglés par le foyer
      */
     public function __construct(
         /**
@@ -50,6 +51,7 @@ final readonly class Synchronization
         public array $items,
         public array $movements,
         public array $freezers,
+        public array $labelFormats,
     ) {
     }
 }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { categoryNames } from '~/lib/categories'
 import { longDate } from '~/lib/dates'
+import { shortCode } from '~/lib/labels'
 import { deadline } from '~/lib/stock'
 
 /** L'écran d'un produit dans son tiroir : une page sur téléphone, un UxVolet à côté du stock sur grand écran. */
@@ -26,15 +27,19 @@ const photoChange = useSubmission((action: () => Promise<void>) => action())
 
 const details = computed(() => {
   if (!single.value) return []
-  const { frozenOn, bestBefore, category, weight, addedBy } = single.value
+  const { id, frozenOn, bestBefore, category, weight, addedBy } = single.value
   return [
     { nom: 'Congelé le', valeur: longDate(frozenOn) },
     { nom: 'À finir avant le', valeur: longDate(bestBefore) },
     { nom: 'Catégorie', valeur: categoryNames[category] },
     ...(weight ? [{ nom: 'Poids', valeur: `${weight.toLocaleString('fr')} g` }] : []),
     { nom: 'Ajouté par', valeur: addedBy ?? 'Un ancien membre' },
+    { nom: 'Étiquette', valeur: shortCode(id) },
   ]
 })
+
+/** Celui qu'on vient sans doute de ranger, donc à étiqueter. Un UUID v7 commence par l'heure de création. */
+const newest = computed(() => lots.value.toSorted((a, b) => b.id.localeCompare(a.id))[0])
 
 function takeOne() {
   if (!line.value) return
@@ -76,7 +81,7 @@ function takeOne() {
           v-for="lot in lots"
           :key="lot.id"
           :nom="`${lot.quantity} × congelé le ${longDate(lot.frozenOn)}`"
-          :detail="`À finir avant le ${longDate(lot.bestBefore)}. Ajouté par ${lot.addedBy ?? 'un ancien membre'}.`"
+          :detail="`À finir avant le ${longDate(lot.bestBefore)}. Ajouté par ${lot.addedBy ?? 'un ancien membre'}. Étiquette ${shortCode(lot.id)}.`"
           :vers="`/produits/${lot.id}/modifier`"
           premier
           dernier
@@ -98,6 +103,14 @@ function takeOne() {
           Historique
         </UxBouton>
       </UxPile>
+      <UxBouton
+        v-if="newest"
+        variante="secondaire"
+        icone="imprimer"
+        :vers="`/produits/${newest.id}/etiquette`"
+      >
+        Étiquette
+      </UxBouton>
       <UxPhoto
         :source="photo"
         :description="line.name"

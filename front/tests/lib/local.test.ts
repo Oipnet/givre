@@ -19,7 +19,7 @@ const creation = (id: string, itemId: string): Change[] => [
   { id: `${id}-entrée`, at, kind: 'movement', movement: { id: `${id}-entrée`, itemId, type: 'entry', quantity: 2, occurredAt: at, device: 'd' } },
 ]
 const answer = (response: Partial<SyncResponse> = {}): SyncResponse =>
-  ({ cursor: 'c1', reset: false, refused: [], adjusted: [], items: [], movements: [], freezers: [], ...response })
+  ({ cursor: 'c1', reset: false, refused: [], adjusted: [], items: [], movements: [], freezers: [], labelFormats: [], ...response })
 
 let name: string
 const opened: LocalStore[] = []
@@ -170,6 +170,20 @@ describe('LocalStore', () => {
     await store.setHousehold(undefined)
     expect(store.data.queue).toEqual([])
     expect(store.data.notices[0]?.message).toBe('Vous n’êtes plus dans le foyer « La maison » : 1 modification n’a pas été envoyée.')
+  })
+
+  it('garde les formats d’étiquettes du foyer, et montre tout de suite un réglage fait sans réseau', async () => {
+    const roll = (width: number) => ({ output: 'thermal' as const, format: { width, height: 40, padding: 3 } })
+    const store = await openWithSteaks()
+    expect(store.data.labelFormats).toEqual([])
+    await receive(store, { cursor: 'c2', labelFormats: [roll(62)] })
+
+    await store.enqueue({ id: 'a', at, kind: 'labelFormat.update', ...roll(50) })
+    expect(store.data.labelFormats).toEqual([roll(50)])
+    expect(countChanges(store.data.queue)).toBe(1)
+    await receive(store, { cursor: 'c3', labelFormats: [roll(62)], refused: [{ id: 'a', message: 'Refusé.' }] })
+    expect(store.data.labelFormats).toEqual([roll(62)])
+    expect(store.data.notices).toEqual([{ id: 'a', message: 'Refusé.' }])
   })
 
   it('partage les changements avec un autre onglet', async () => {

@@ -3,8 +3,9 @@ import { Dexie } from 'dexie'
 import type { Account } from '../../shared/types/account'
 import type { Freezer, Household } from '../../shared/types/household'
 import type { Item, Movement } from '../../shared/types/item'
+import type { LabelFormat } from '../../shared/types/label'
 import type { Change, SyncNotice } from '../../shared/types/sync'
-import { latestMovements, replay } from './replay'
+import { latestMovements, replay, replayLabelFormats } from './replay'
 import type { SyncStore } from './sync'
 
 /** Un changement refusé, ou enregistré autrement que demandé, à montrer jusqu'à ce que la personne l'ait lu. */
@@ -18,6 +19,8 @@ export interface LocalData {
   /** Absents tant que le serveur ne les a jamais donnés. */
   items?: Item[]
   freezers?: Freezer[]
+  /** Seulement les formats d'étiquettes réglés par le foyer. */
+  labelFormats?: LabelFormat[]
   /** Changements à envoyer, dans l'ordre. Ils restent là quand la session se termine. */
   queue: Change[]
   notices: Notice[]
@@ -32,6 +35,8 @@ interface Session {
   household?: Household
   cursor: string | null
   freezers: Freezer[]
+  /** Absent d'un appareil qui n'a pas synchronisé depuis l'arrivée des étiquettes. */
+  labelFormats?: LabelFormat[]
 }
 
 interface Snapshot {
@@ -118,6 +123,7 @@ export class LocalStore {
       this.data.household = session.household
       if (session.household && session.cursor !== null) {
         this.data.freezers = session.freezers
+        this.data.labelFormats = replayLabelFormats(session.labelFormats ?? [], queue)
         this.data.items = replay(items, queue, session.account.firstName)
       }
     }
@@ -212,7 +218,7 @@ export class LocalStore {
           await db.movements.bulkPut(response.movements)
           await db.notices.bulkPut([...response.refused, ...response.adjusted].flatMap(label))
           await db.queue.where('id').anyOf(sent.map(({ id }) => id)).delete()
-          await db.session.put({ ...session, cursor: response.cursor, freezers: response.freezers })
+          await db.session.put({ ...session, cursor: response.cursor, freezers: response.freezers, labelFormats: response.labelFormats })
         })
         await this.written()
       },
@@ -269,6 +275,7 @@ function labeller(items: readonly Item[], sent: readonly Change[]) {
 }
 
 function targetOf(change: Change): string {
+  if (change.kind === 'labelFormat.update') return `labels ${change.output}`
   if (change.kind === 'item.create') return change.item.id
   return change.kind === 'item.update' ? change.itemId : change.movement.itemId
 }

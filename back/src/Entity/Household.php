@@ -55,6 +55,15 @@ class Household implements HouseholdOwned
     #[ORM\OrderBy(['position' => 'ASC', 'id' => 'ASC'])]
     private Collection $freezers;
 
+    /**
+     * Formats d'étiquettes réglés par le foyer, avec l'heure du réglage : le dernier modifié gagne.
+     * Une sortie absente garde le format par défaut, que le front connaît.
+     *
+     * @var array<string, array{format: array<string, int|float>, editedAt: string}>
+     */
+    #[ORM\Column(options: ['default' => '{}'])]
+    private array $labelFormats = [];
+
     public function __construct(string $name = '')
     {
         $this->id = Uuid::v7();
@@ -81,6 +90,31 @@ class Household implements HouseholdOwned
     public function setName(string $name): void
     {
         $this->name = trim($name);
+    }
+
+    /**
+     * @return list<array{output: string, format: array<string, int|float>}>
+     */
+    public function getLabelFormats(): array
+    {
+        $formats = [];
+        foreach ($this->labelFormats as $output => ['format' => $format]) {
+            $formats[] = ['output' => $output, 'format' => $format];
+        }
+
+        return $formats;
+    }
+
+    /**
+     * Sans effet si un réglage plus récent est déjà enregistré.
+     */
+    public function setLabelFormat(SheetFormat|ThermalFormat $format, \DateTimeImmutable $at): void
+    {
+        $output = $format::OUTPUT;
+        $editedAt = $this->labelFormats[$output]['editedAt'] ?? null;
+        if (null === $editedAt || new \DateTimeImmutable($editedAt) <= $at) {
+            $this->labelFormats[$output] = ['format' => $format->toArray(), 'editedAt' => $at->format('Y-m-d\TH:i:s.uP')];
+        }
     }
 
     /**
