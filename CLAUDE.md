@@ -6,12 +6,15 @@ Les stories et leurs critères d'acceptation sont dans les issues GitHub, un jal
 ## Architecture
 
 ```
-navigateur ──> Caddy (service app, HTTPS) ──> serveur Nuxt (service front) ──> API Symfony (service app, port interne 8080) ──> PostgreSQL
+navigateur ──> Traefik (HTTPS, en production) ──> serveur Nuxt (service front) ──> API Symfony (service app, port interne 8080) ──> PostgreSQL
 ```
 
 - `back/` : PHP 8.5, Symfony 8, API Platform, Doctrine, FrankenPHP.
 - `front/` : Nuxt 4 en SPA (`ssr: false`), TypeScript, Tailwind 4. Le serveur Nuxt tourne aussi en production : il sert la page et les routes de `server/`.
 - `compose.yaml` est commun ; `compose.override.yaml` s'ajoute en développement, `compose.prod.yaml` en production.
+- **En production, seul `front` est joignable**, par le réseau de Traefik ; aucun service ne publie de port. L'API est sur `api`, la base sur `donnees`, deux réseaux sans accès à Internet. Un service qui appelle l'extérieur prend aussi `sortie`. Mode d'emploi du serveur : `docs/mise-en-ligne.md`.
+- Le réseau de Traefik est partagé avec d'autres sites : `front` y joint l'API par `givre-api`, un nom qu'aucun autre projet n'utilise, et non par `app`.
+- Le service `backup` enregistre la base chaque jour (`deploy/backup.sh`). Une donnée gardée hors de PostgreSQL ne serait pas sauvegardée.
 
 ## Commandes
 
@@ -210,4 +213,4 @@ Une page charge ses données par un composable (`app/composables/`). Les types �
 
 ## Sécurité
 
-Le dépôt est public : aucun secret, aucune donnée personnelle. Les secrets de production sont dans `.env.prod`, ignoré par git. Les valeurs de `back/.env*` et de `compose.override.yaml` ne servent qu'en développement et aux tests.
+Le dépôt est public : aucun secret, aucune donnée personnelle. Les secrets de production sont dans le `.env` du serveur, ignoré par git (modèle : `.env.prod.example`). Les valeurs de `back/.env*` et de `compose.override.yaml` ne servent qu'en développement et aux tests.

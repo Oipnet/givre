@@ -20,7 +20,7 @@ Le premier démarrage installe les dépendances et prend quelques minutes.
 
 Si un de ces ports est déjà pris, copier `.env.example` en `.env` et y changer les ports, puis relancer. Les liens des emails suivent le port de l'application.
 
-La dictée, l'ajout par photo et les idées de repas ont besoin d'une clé de l'[API Claude](https://platform.claude.com/), à mettre dans `ANTHROPIC_API_KEY` : dans `.env` en développement, dans `.env.prod` en production. Sans elle, tout le reste marche, et les produits se saisissent à la main.
+La dictée, l'ajout par photo et les idées de repas ont besoin d'une clé de l'[API Claude](https://platform.claude.com/), à mettre dans `ANTHROPIC_API_KEY` : dans `.env`. Sans elle, tout le reste marche, et les produits se saisissent à la main.
 
 Les commandes de contrôle et les conventions sont dans [CLAUDE.md](CLAUDE.md).
 
@@ -51,27 +51,4 @@ docker compose exec database psql -U app app -c "UPDATE reminder SET next_at = n
 
 ## Mettre en production
 
-Sur un serveur avec Docker, dont le nom de domaine pointe vers lui et dont les ports 80 et 443 sont libres :
-
-```sh
-cp .env.prod.example .env.prod   # puis remplir les valeurs
-docker compose --env-file .env.prod -f compose.yaml -f compose.prod.yaml up -d --build --wait
-```
-
-Il faut un service d'envoi d'emails (SMTP) : l'inscription et les liens de connexion en dépendent.
-
-Caddy obtient et renouvelle le certificat HTTPS. Les migrations passent au démarrage de `app`.
-
-Si un autre serveur web occupe déjà les ports 80 et 443, il faut adapter `ports` dans `compose.prod.yaml` et mettre `SERVER_NAME=:80`, pour laisser ce serveur gérer le HTTPS.
-
-Le mot de passe de PostgreSQL n'est lu qu'à la création de la base : le changer ensuite dans `.env.prod` ne suffit pas.
-
-### Envoyer des notifications
-
-Une fois `.env.prod` rempli, créer les clés, les copier dans `.env.prod`, puis relancer la commande de démarrage :
-
-```sh
-docker compose --env-file .env.prod -f compose.yaml -f compose.prod.yaml run --rm --no-deps app php bin/console app:vapid:generate
-```
-
-Garder ces clés : si elles changent, un appareil ne reçoit plus rien avant la prochaine ouverture de l'appli.
+Givre tourne en Docker derrière Traefik, sans publier de port. Le mode d'emploi, avec les sauvegardes et les mises à jour, est dans [docs/mise-en-ligne.md](docs/mise-en-ligne.md).

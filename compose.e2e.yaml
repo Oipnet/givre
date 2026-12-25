@@ -1,15 +1,32 @@
-# Ajouté à la production par l'intégration continue.
+# Ajouté à la production par l'intégration continue. Le réseau « traefik » doit exister.
 services:
   app:
-    # Les tests passent en HTTP : le port 443 de la machine peut être déjà pris.
-    ports: !override
-      - '80:80'
     environment:
+      DEFAULT_URI: http://localhost
       # Playwright crée un compte par parcours, tous depuis la même adresse.
       AUTH_CLIENT_LIMIT: 1000
+
+  # Les tests passent en HTTP : aucun certificat n'est possible pour localhost.
+  front:
+    labels:
+      traefik.http.routers.givre.entrypoints: web
+      traefik.http.routers.givre.tls.certresolver: !reset null
+
+  traefik:
+    image: traefik:v3
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedByDefault=false
+      - --entryPoints.web.address=:80
+    ports:
+      - '80:80'
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [traefik]
 
   # Pour lire les emails envoyés.
   mailpit:
     image: axllent/mailpit:v1
     ports:
       - '127.0.0.1:8025:8025'
+    networks: [sortie]

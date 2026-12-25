@@ -1,5 +1,6 @@
 # Secrets et réglages locaux
 /.env
+/backups/
 .env.local
 .env.prod
 

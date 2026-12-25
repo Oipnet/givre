@@ -43,8 +43,17 @@ export default defineNuxtConfig({
   // La page devient un fichier, que le service worker garde pour ouvrir l'appli sans réseau.
   nitro: {
     prerender: { routes: ['/'] },
-    // Sans cela, un navigateur peut garder ce fichier après une mise à jour et chercher des scripts disparus.
-    routeRules: { '/': { headers: { 'cache-control': 'no-cache' } } },
+    routeRules: {
+      '/**': {
+        headers: {
+          'x-content-type-options': 'nosniff',
+          'x-frame-options': 'DENY',
+          'referrer-policy': 'strict-origin-when-cross-origin',
+        },
+      },
+      // Sans cela, un navigateur peut garder ce fichier après une mise à jour et chercher des scripts disparus.
+      '/': { headers: { 'cache-control': 'no-cache' } },
+    },
   },
 
   vite: {
