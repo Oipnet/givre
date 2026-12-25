@@ -79,12 +79,22 @@ La même recherche répond à « est-ce qu'on en a ? » : `app/lib/search.ts` ch
 - `quantity` à 0 veut dire « sac ou boîte entamés, qui restent au congélateur ». `perPerson` permet de changer le nombre de personnes sans redemander.
 - Aucun test n'appelle Claude : `answerMeals()` (`e2e/helpers.ts`), à poser avant d'ouvrir l'appli, comme toute route simulée : une fois le service worker en place, Playwright peut ne plus voir les demandes.
 
+### Liste de courses
+
+- `/courses` sur téléphone (`?ranger` pour ranger le panier), `/?courses` dans le volet sur grand écran : `UxEcranCourses`, avec `useShopping()`. Les règles sont dans `app/lib/shopping.ts`.
+- **Une ligne (`ShoppingLine`) par nom de produit**, réunie au stock par `shoppingKey()`, le nom au singulier et sans accents. Des lignes enregistrées portent cette clé : ne pas changer son calcul. Le serveur la compare sans la calculer.
+- **Ce qui manque se calcule sur l'appareil** : minimum (« Garder au moins », sur la fiche) moins le stock de tous les congélateurs. `quantity` à `null` veut dire « ce qui manque » ; un nombre est un choix de la personne, et fige aussi ce qu'on a pris dans le panier.
+- Retirer un produit sous son minimum écrit `dismissedAt` : il revient au mouvement suivant.
+- **Ranger un produit, par n'importe quel écran, le retire de la liste** (`settle()` de `useItems()`), et « Annuler » l'y remet. S'il en manque encore, il y reste.
+- Une ligne n'est jamais supprimée. Le changement `shopping.update` passe par la file ; pour chaque champ, le dernier modifié gagne. `SyncResponse.shopping` porte toujours toutes les lignes.
+- Au rangement, un produit que le foyer a déjà congelé retourne à sa place ; les autres sont « Pas au congélateur » : Givre ne connaît ni le frigo ni les placards.
+
 ### Hors ligne
 
 L'appli lit et écrit d'abord sur l'appareil, dans IndexedDB (Dexie, `app/lib/local.ts`) ; le serveur suit.
 
 - `LocalStore` garde à part la copie des données du serveur et la file des changements. L'écran montre la file rejouée sur la copie (`app/lib/replay.ts`) : il n'y a rien à défaire après un échec ou un refus.
-- **Un article, un stock ou un format d'étiquettes ne se modifie qu'en ajoutant un changement à la file**, avec `add()`, `move()` et `update()` de `useItems()`. Ils n'attendent pas le serveur. Congélateurs, membres et photos se modifient en ligne seulement ; `useFreezers()` et `useProduct()` envoient d'abord la file.
+- **Un article, un stock, la liste de courses ou un format d'étiquettes ne se modifie qu'en ajoutant un changement à la file**, avec `settle()`, `move()`, `update()` et `note()` de `useItems()`. Ils n'attendent pas le serveur. Congélateurs, membres et photos se modifient en ligne seulement ; `useFreezers()` et `useProduct()` envoient d'abord la file.
 - **La liste des articles ne se lit que par la synchronisation** (`useSync()`, moteur dans `app/lib/sync.ts`). Une autre lecture contiendrait des changements encore dans la file, qui seraient comptés deux fois.
 - `load()` rend la main tout de suite si l'appareil a déjà une copie. `sync()` attend le serveur et échoue sans réseau. Un envoi raté est repris seul, au retour du réseau ou après un délai.
 - Le compte vient de l'appareil : une session refusée (401) renvoie à la connexion sans effacer la file. Se déconnecter efface tout, comme se connecter avec un autre compte.

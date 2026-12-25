@@ -2,6 +2,8 @@ import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import type { Freezer } from '../shared/types/household'
 import type { Item } from '../shared/types/item'
+import { replay, replayShopping } from '../app/lib/replay'
+import type { Change } from '../shared/types/sync'
 import { answerDictation, answerMeals, answerSync, fakeSpeech } from './helpers'
 
 // Seule la mise en page est vérifiée ici : les réponses du serveur sont simulées.
@@ -202,4 +204,34 @@ test('les idées de repas s’ouvrent dans le volet, et leurs produits se voient
   await expect(page).toHaveURL('/')
   await expect(sheet).toBeHidden()
   await expect(page.getByText('2 sortis pour le repas')).toBeVisible()
+})
+
+test('les courses se font dans le volet, et le stock suit à côté', async ({ page }) => {
+  await signIn(page)
+  // Ce serveur-ci retient ce qu'on lui envoie : la liste passe par lui.
+  const received: Change[] = []
+  await answerSync(page, (changes) => {
+    received.push(...changes)
+    return { freezers, items: replay(items, received), shopping: replayShopping([], received) }
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Courses' }).click()
+
+  const sheet = page.getByRole('complementary', { name: 'Liste de courses' })
+  await expectSideBySide(page.getByRole('heading', { name: 'Garage' }), sheet)
+  await sheet.getByRole('textbox', { name: 'Ajouter à la liste' }).fill('2 pavés de saumon')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('button', { name: 'Courses, 1 à acheter' })).toBeVisible()
+  await sheet.getByRole('checkbox', { name: 'Pavés de saumon' }).click()
+
+  await sheet.getByRole('button', { name: 'J’ai fini mes courses' }).click()
+  await expect(sheet.getByRole('heading', { name: 'Ranger les courses' })).toBeVisible()
+  await sheet.getByRole('button', { name: 'Revenir à la liste' }).click()
+  await sheet.getByRole('button', { name: 'J’ai fini mes courses' }).click()
+  await sheet.getByRole('button', { name: 'Tout ranger' }).click()
+
+  await expect(page).toHaveURL('/')
+  await expect(sheet).toBeHidden()
+  await expect(page.getByText('Courses rangées : 2 de plus au congélateur')).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Pavés de saumon|^6/ })).toContainText('6')
 })

@@ -1,6 +1,7 @@
 /** Tracés des icônes, dessinés au trait dans un carré de 24 × 24. */
 export const ICONES = {
   cloche: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4',
+  courses: 'M3 4h2.5l2.2 11h10.3l2-8H6.3M7.6 19a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0M15.1 19a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0',
   descendre: 'M5 9l7 7 7-7',
   fermer: 'M6 6l12 12M18 6L6 18',
   ecranAccueil: 'M7 3h10a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM12 8v7M9 12l3 3 3-3',

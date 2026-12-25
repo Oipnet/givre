@@ -59,7 +59,7 @@ export function useDictation() {
   /** Range et sort tout ce qui a été vérifié. « Annuler » défait l'ensemble. */
   async function settle(drafts: Draft[], exits: { name: string, plan: { itemId: string, quantity: number }[] }[]) {
     const moves = exits.flatMap(({ plan }) => plan)
-    await save(drafts, moves)
+    const bought = await save(drafts, moves)
 
     const freezer = data.value.freezers?.find(({ compartments }) => compartments.some(({ id }) => id === drafts[0]?.compartmentId))
     if (freezer) chosenFreezer.value = freezer.id
@@ -67,7 +67,7 @@ export function useDictation() {
     offer(describeSettled(drafts.map(({ name, quantity }) => ({ name: name.trim(), quantity })), taken), () => moveAll('correction', [
       ...drafts.map(({ itemId, quantity }) => ({ itemId, quantity: -quantity })),
       ...moves,
-    ]))
+    ], bought))
   }
 
   return { sentences, understand, readKept, keep: store.keepSentence.bind(store), remove: store.removeSentence.bind(store), forget, settle }

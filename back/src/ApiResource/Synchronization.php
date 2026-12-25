@@ -36,6 +36,7 @@ final readonly class Synchronization
      * @param array<mixed>                                                  $movements    mouvements nouveaux, comme dans l'historique
      * @param array<mixed>                                                  $freezers     tous les congélateurs, dans l'ordre
      * @param list<array{output: string, format: array<string, int|float>}> $labelFormats formats d'étiquettes réglés par le foyer
+     * @param array<mixed>                                                  $shopping     tout ce que le foyer a noté pour ses courses
      */
     public function __construct(
         /**
@@ -52,6 +53,7 @@ final readonly class Synchronization
         public array $movements,
         public array $freezers,
         public array $labelFormats,
+        public array $shopping,
     ) {
     }
 }

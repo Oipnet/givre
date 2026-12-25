@@ -69,6 +69,10 @@ function sortirSteak() {
 function deplacer(index: number, vers: number) {
   rangement.value.splice(vers, 0, ...rangement.value.splice(index, 1))
 }
+const aAcheter = ref(false)
+const compte = ref(false)
+const demande = ref(2)
+const panier = ref(false)
 </script>
 
 <template>
@@ -80,6 +84,12 @@ function deplacer(index: number, vers: number) {
         retour="/"
       >
         <template #actions>
+          <UxBoutonIcone
+            icone="courses"
+            libelle="Courses, 5 à acheter"
+            variante="entete"
+            :compte="5"
+          />
           <UxBoutonIcone
             icone="semaine"
             libelle="Vérification de la semaine"
@@ -418,7 +428,33 @@ function deplacer(index: number, vers: number) {
     <UxRecette
       :extras="['Fromage frais']"
       :etapes="['Réchauffer la soupe à feu doux, jusqu’à ébullition.', 'Tartiner de fromage frais et parsemer de basilic.']"
+      :sur-liste="aAcheter"
+      @acheter="aAcheter = true"
     />
+    <UxTexte niveau="section">
+      Courses
+    </UxTexte>
+    <UxCarte>
+      <UxLigneCourse
+        v-model:ouverte="compte"
+        nom="Steaks hachés"
+        note="Il en reste 4, minimum 6"
+        :quantite="demande"
+        :coche="panier"
+        @cocher="panier = !panier"
+        @compter="demande = $event"
+      />
+    </UxCarte>
+    <UxLigneCourse
+      nom="Lait"
+      :quantite="2"
+      coche
+    />
+    <UxPuces
+      titre="Il n’y en a plus, à racheter&nbsp;?"
+      :noms="['Crevettes', 'Frites 1 kg']"
+    />
+    <UxAjoutListe libelle="Ajouter à la liste" />
     <UxFiltres
       v-model="envie"
       libelle="Envies"

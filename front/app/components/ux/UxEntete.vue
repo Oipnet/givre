@@ -57,7 +57,7 @@ const fermer = inject(UX_VOLET, undefined)
           :vers="retour"
         />
       </div>
-      <div class="flex items-center gap-2 pr-3 pl-5 lg:min-w-0 lg:flex-1 lg:p-0">
+      <div class="flex items-center gap-1 pr-3 min-[24rem]:gap-2 pl-5 lg:min-w-0 lg:flex-1 lg:p-0">
         <h1
           class="min-w-0 flex-1 text-3xl leading-tight font-bold tracking-tight wrap-break-word lg:text-4xl moities:text-5xl xl:moities:text-6xl"
           :class="$slots.recherche && 'lg:flex-none lg:pr-4'"
