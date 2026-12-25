@@ -76,7 +76,7 @@ La même recherche répond à « est-ce qu'on en a ? » : `app/lib/search.ts` ch
 L'appli lit et écrit d'abord sur l'appareil, dans IndexedDB (Dexie, `app/lib/local.ts`) ; le serveur suit.
 
 - `LocalStore` garde à part la copie des données du serveur et la file des changements. L'écran montre la file rejouée sur la copie (`app/lib/replay.ts`) : il n'y a rien à défaire après un échec ou un refus.
-- **Un article ou un stock ne se modifie qu'en ajoutant un changement à la file**, avec `add()`, `move()` et `update()` de `useItems()`. Ils n'attendent pas le serveur. Congélateurs, membres et photos se modifient en ligne seulement ; `useFreezers()` et `useProduct()` envoient d'abord la file.
+- **Un article, un stock ou un format d'étiquettes ne se modifie qu'en ajoutant un changement à la file**, avec `add()`, `move()` et `update()` de `useItems()`. Ils n'attendent pas le serveur. Congélateurs, membres et photos se modifient en ligne seulement ; `useFreezers()` et `useProduct()` envoient d'abord la file.
 - **La liste des articles ne se lit que par la synchronisation** (`useSync()`, moteur dans `app/lib/sync.ts`). Une autre lecture contiendrait des changements encore dans la file, qui seraient comptés deux fois.
 - `load()` rend la main tout de suite si l'appareil a déjà une copie. `sync()` attend le serveur et échoue sans réseau. Un envoi raté est repris seul, au retour du réseau ou après un délai.
 - Le compte vient de l'appareil : une session refusée (401) renvoie à la connexion sans effacer la file. Se déconnecter efface tout, comme se connecter avec un autre compte.
@@ -94,6 +94,13 @@ La fiche (`/produits/{id}`) montre une ligne à partir de l'identifiant d'un de 
 Sur grand écran, l'accueil ouvre la fiche (`/?produit=…`) et le rangement (`/?nom=…`) dans un `UxVolet`, à côté du stock. `UxEcranProduit` et `UxEcranRangement` servent donc à la fois au volet et aux pages du téléphone : `UxEcran` et `UxEntete` s'adaptent au volet qui les contient.
 
 Une page charge ses données par un composable (`app/composables/`). Les types échangés entre `server/` et `app/` sont dans `shared/types/`.
+
+### Étiquettes
+
+- `app/lib/label-formats.ts` calcule la place des étiquettes et vérifie les réglages, `app/lib/labels.ts` met en page une étiquette, `app/lib/pdf.ts` écrit le PDF. Tout est en millimètres, et rien ne demande de réseau.
+- **On imprime un PDF, pas la page** : c'est le seul moyen d'avoir des dimensions justes partout. Sur téléphone, il part par le menu de partage ; sur ordinateur, il s'ouvre dans un onglet. `drawLabel()` dessine l'aperçu et l'impression : les deux ne peuvent pas différer.
+- Le QR code porte `labelAddress()` : l'origine, `/E/`, puis l'identifiant de l'article en 26 caractères, tout en majuscules. Des étiquettes collées restent des mois au congélateur : cette forme doit toujours pouvoir se lire. `readLabelAddress()` ignore le domaine.
+- Les réglages (`/etiquettes`) appartiennent au foyer. Ils passent par la file, avec le changement `labelFormat.update` ; le serveur ne garde que ceux que le foyer a changés, les valeurs par défaut sont dans `DEFAULT_FORMATS`. Leurs bornes sont aussi dans `SheetFormat` et `ThermalFormat` : changer les deux.
 
 ## Application installée
 

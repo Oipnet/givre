@@ -21,5 +21,8 @@ export const isIphoneApp = () => standalone() === true
 /** Givre dans un navigateur d'iPhone. */
 export const isIphoneBrowser = () => standalone() === false
 
+/** Un téléphone ou une tablette. */
+export const isTouchDevice = () => window.matchMedia('(pointer: coarse)').matches
+
 /** Givre ouverte depuis son icône, sur tout appareil. */
 export const isInstalledApp = () => isIphoneApp() || window.matchMedia('(display-mode: standalone)').matches
