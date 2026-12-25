@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use ApiPlatform\Doctrine\Orm\Filter\IriFilter;
 use ApiPlatform\Doctrine\Orm\State\Options;
 use ApiPlatform\Metadata\ApiResource;
 use ApiPlatform\Metadata\GetCollection;
@@ -12,6 +11,7 @@ use ApiPlatform\Metadata\Link;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\Metadata\QueryParameter;
 use App\ApiResource\NewMovement;
+use App\Doctrine\MovementItemFilter;
 use App\Repository\MovementRepository;
 use App\State\CreateMovementProcessor;
 use Doctrine\DBAL\Types\Types;
@@ -44,7 +44,7 @@ use Symfony\Component\Uid\Uuid;
             paginationClientItemsPerPage: true,
             order: ['occurredAt' => 'DESC', 'id' => 'DESC'],
             // Un ou plusieurs articles : ?item[]=/api/items/…
-            parameters: ['item' => new QueryParameter(filter: new IriFilter())],
+            parameters: ['item' => new QueryParameter(filter: new MovementItemFilter())],
         ),
         new Post(
             // Avec cette clé, API Platform accepte un identifiant choisi par le client.

@@ -12,6 +12,7 @@ use App\Entity\Item;
 use App\Entity\SheetFormat;
 use App\Entity\ShoppingLine;
 use App\Entity\ThermalFormat;
+use App\Validator\PlausibleDate;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
@@ -58,20 +59,20 @@ final readonly class ChangeApplier
                 'item.update' => $this->updateItem(
                     $this->findItem($household, $change['item'] ?? null),
                     array_intersect_key(self::fields($change['fields'] ?? null), array_flip(self::EDITABLE)),
-                    self::readTime($change['at'] ?? null)->add($clockShift),
+                    self::readTime($change['at'] ?? null, $clockShift),
                 ),
                 'labelFormat.update' => $this->updateLabelFormat(
                     $household,
                     self::readLabelOutput($change['output'] ?? null),
                     self::fields($change['format'] ?? null),
-                    self::readTime($change['at'] ?? null)->add($clockShift),
+                    self::readTime($change['at'] ?? null, $clockShift),
                 ),
                 'shopping.update' => $this->updateShoppingLine(
                     $household,
                     self::readText($change['key'] ?? null),
                     self::readText($change['name'] ?? null),
                     array_intersect_key(self::fields($change['fields'] ?? null), array_flip(self::SHOPPING_FIELDS)),
-                    self::readTime($change['at'] ?? null)->add($clockShift),
+                    self::readTime($change['at'] ?? null, $clockShift),
                 ),
                 'movement' => $this->createMovement($household, self::fields($change['movement'] ?? null)),
                 default => throw new ChangeRefused('Cette modification est inconnue. Mettez Givre à jour.'),
@@ -302,13 +303,18 @@ final readonly class ChangeApplier
         return \is_string($value) ? trim($value) : '';
     }
 
-    private static function readTime(mixed $value): \DateTimeImmutable
+    /**
+     * L'heure du serveur à laquelle le changement a eu lieu.
+     */
+    private static function readTime(mixed $value, \DateInterval $clockShift): \DateTimeImmutable
     {
         try {
-            return \is_string($value) ? new \DateTimeImmutable($value) : throw new ChangeRefused('Cette modification n’a pas d’heure.');
-        } catch (\DateMalformedStringException $exception) {
-            throw new ChangeRefused('Cette modification n’a pas d’heure.', previous: $exception);
+            $time = \is_string($value) ? new \DateTimeImmutable($value)->add($clockShift) : null;
+        } catch (\DateMalformedStringException) {
+            $time = null;
         }
+
+        return null !== $time && PlausibleDate::accepts($time) ? $time : throw new ChangeRefused('Cette modification n’a pas d’heure.');
     }
 
     private static function place(Item $item): string

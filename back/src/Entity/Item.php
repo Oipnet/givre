@@ -14,6 +14,7 @@ use ApiPlatform\Metadata\Post;
 use App\ApiResource\NewItem;
 use App\State\CreateItemProcessor;
 use App\State\ItemProvider;
+use App\Validator\PlausibleDate;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Doctrine\ORM\QueryBuilder;
@@ -43,7 +44,11 @@ use Symfony\Component\Validator\Constraints as Assert;
             input: NewItem::class,
             processor: CreateItemProcessor::class,
         ),
-        new Patch(),
+        new Patch(
+            // Une personne peut être membre de deux foyers : l'historique du premier ne doit pas passer dans le second.
+            securityPostDenormalize: 'object.getHousehold() === previous_object.getHousehold()',
+            securityPostDenormalizeMessage: 'Cet emplacement est dans un autre foyer.',
+        ),
     ],
     normalizationContext: ['groups' => ['item:read'], 'skip_null_values' => false],
     denormalizationContext: ['groups' => ['item:write']],
@@ -65,6 +70,7 @@ class Item implements HouseholdOwned
      * Dernière fois qu'une personne a regardé si l'article est encore là. Absent s'il n'a jamais été vérifié.
      */
     #[ORM\Column(type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+    #[PlausibleDate]
     #[Groups(['item:read', 'item:write'])]
     private ?\DateTimeImmutable $checkedAt = null;
 
@@ -105,10 +111,12 @@ class Item implements HouseholdOwned
         #[Groups(['item:read', 'item:write'])]
         private Category $category,
         #[ORM\Column(type: Types::DATE_IMMUTABLE)]
+        #[PlausibleDate]
         #[Context([DateTimeNormalizer::FORMAT_KEY => 'Y-m-d'])]
         #[Groups(['item:read', 'item:write'])]
         private \DateTimeImmutable $frozenOn,
         #[ORM\Column(type: Types::DATE_IMMUTABLE)]
+        #[PlausibleDate]
         #[Context([DateTimeNormalizer::FORMAT_KEY => 'Y-m-d'])]
         #[Groups(['item:read', 'item:write'])]
         private \DateTimeImmutable $bestBefore,

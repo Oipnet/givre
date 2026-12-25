@@ -28,6 +28,6 @@ final class NewMealIdeas
      * @var list<string> repas déjà proposés, à ne pas redonner
      */
     #[Assert\Count(max: 30)]
-    #[Assert\All([new Assert\Length(max: 120)])]
+    #[Assert\All([new Assert\Type('string'), new Assert\Length(max: 120)])]
     public array $avoid = [];
 }

@@ -24,9 +24,10 @@ final class NewFreezer
         minMessage: 'Un congélateur a au moins un tiroir ou une étagère.',
         maxMessage: 'Un congélateur est créé avec 20 emplacements au maximum.',
     )]
-    #[Assert\All([
+    #[Assert\All([new Assert\Sequentially([
+        new Assert\Type('string'),
         new Assert\NotBlank(message: 'Donnez un nom à l\'emplacement.', normalizer: 'trim'),
         new Assert\Length(max: 80, maxMessage: 'Ce nom est trop long.'),
-    ])]
+    ])])]
     public array $compartments = [];
 }

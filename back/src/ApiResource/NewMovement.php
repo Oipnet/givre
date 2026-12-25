@@ -6,6 +6,7 @@ namespace App\ApiResource;
 
 use App\Entity\Item;
 use App\Entity\MovementType;
+use App\Validator\PlausibleDate;
 use Symfony\Component\Uid\Uuid;
 use Symfony\Component\Validator\Constraints as Assert;
 
@@ -30,6 +31,7 @@ final readonly class NewMovement
         )]
         public ?int $quantity = null,
         #[Assert\NotNull(message: 'Indiquez la date du mouvement.')]
+        #[PlausibleDate]
         public ?\DateTimeImmutable $occurredAt = null,
         #[Assert\NotNull(message: 'Il manque l’identifiant de l’appareil.')]
         public ?Uuid $device = null,

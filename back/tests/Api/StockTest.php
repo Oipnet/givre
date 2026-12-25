@@ -117,6 +117,22 @@ final class StockTest extends ApiTestCase
         self::assertSame([], $client->request('GET', '/api/households/'.$other.'/items')->toArray());
     }
 
+    public function testUnArticleNePassePasDansUnAutreFoyerDeLaMemePersonne(): void
+    {
+        [, $elsewhere] = self::createHousehold($this->user);
+        $id = $this->createItemId();
+        $client = self::createApiClient($this->user);
+
+        $client->request('PATCH', '/api/items/'.$id, [
+            'json' => ['compartment' => '/api/compartments/'.$elsewhere->getId()],
+            'headers' => ['content-type' => 'application/merge-patch+json'],
+        ]);
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertJsonContains(['detail' => 'Cet emplacement est dans un autre foyer.']);
+        self::assertSame('/api/compartments/'.$this->compartment->getId(), $this->read($id)['compartment']);
+    }
+
     public function testUnMouvementRenvoyeNEstCompteQuUneFois(): void
     {
         $id = $this->createItemId();
@@ -348,6 +364,8 @@ final class StockTest extends ApiTestCase
         self::assertSame([2, -1], $this->householdMovements('?itemsPerPage=2'));
         self::assertSame([-1, 3], $this->householdMovements('?item[]=/api/items/'.$steaks));
         self::assertSame([2, -1, 3], $this->householdMovements('?item[]=/api/items/'.$steaks.'&item[]=/api/items/'.$peas));
+        self::assertSame([], $this->householdMovements('?item[]=/api/items/'.Uuid::v7()->toRfc4122()), 'Un produit que le serveur ne connaît pas n’a pas d’historique.');
+        self::assertSame([-1, 3], $this->householdMovements('?item[]=/api/items/'.$steaks.'&item[]=n-importe-quoi'));
         self::assertSame([], self::createApiClient($this->user)->request('GET', '/api/households/'.$other.'/movements')->toArray());
     }
 
@@ -380,6 +398,7 @@ final class StockTest extends ApiTestCase
         yield 'identifiant UUID v4' => [['id' => '6f1d3c52-8a0b-4c57-9d0e-2b7f1a4c9e10'], 'id'];
         yield 'appareil absent' => [['device' => null], 'device'];
         yield 'date absente' => [['occurredAt' => null], 'occurredAt'];
+        yield 'date impossible' => [['occurredAt' => '+12026-12-24T18:30:00Z'], 'occurredAt'];
     }
 
     public function testUnArticleIncompletEstRefuse(): void

@@ -195,8 +195,12 @@ final class SynchronizationTest extends ApiTestCase
         yield 'courses sans quantité possible' => [['kind' => 'shopping.update', 'at' => $at, 'key' => 'lait', 'name' => 'Lait', 'fields' => ['quantity' => 0]], 'La quantité va de 1 à 99.'];
         yield 'courses illisibles' => [['kind' => 'shopping.update', 'at' => $at, 'key' => 'lait', 'name' => 'Lait', 'fields' => ['inBasket' => 'oui']], 'Cette modification est incomplète.'];
         yield 'planche trop large' => [['kind' => 'labelFormat.update', 'at' => $at, 'output' => 'sheet', 'format' => [...self::SHEET, 'marginLeft' => 20]], 'Ces étiquettes dépassent de la feuille A4.'];
+        yield 'date impossible' => [['kind' => 'item.update', 'at' => $at, 'fields' => ['frozenOn' => '0000-00-00']], 'Cette date n’est pas possible.'];
+        yield 'vérification impossible' => [['kind' => 'item.update', 'at' => $at, 'fields' => ['checkedAt' => '+12026-01-01T00:00:00Z']], 'Cette date n’est pas possible.'];
+        yield 'courses, date impossible' => [['kind' => 'shopping.update', 'at' => $at, 'key' => 'lait', 'name' => 'Lait', 'fields' => ['dismissedAt' => '0000-01-01T00:00:00Z']], 'Cette date n’est pas possible.'];
         yield 'sans heure' => [['kind' => 'item.update', 'fields' => ['name' => 'Steaks']], 'Cette modification n’a pas d’heure.'];
         yield 'heure illisible' => [['kind' => 'item.update', 'at' => 'midi pile', 'fields' => ['name' => 'Steaks']], 'Cette modification n’a pas d’heure.'];
+        yield 'heure impossible' => [['kind' => 'item.update', 'at' => '0000-01-01T00:00:00Z', 'fields' => ['name' => 'Steaks']], 'Cette modification n’a pas d’heure.'];
     }
 
     public function testLesFormatsDEtiquettesSontPartagesEtLeDernierRegleGagne(): void
