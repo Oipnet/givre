@@ -264,3 +264,16 @@ describe('describeUnsent', () => {
     expect(describeUnsent(changes, sentences)).toBe(text)
   })
 })
+
+describe('idées de repas', () => {
+  it('les dernières remplacent les précédentes, restent sans réseau et s’effacent à la déconnexion', async () => {
+    const meals = { key: 'last' as const, at, people: 2, wish: 'any' as const, ideas: [], seen: ['Soupe'] }
+    const store = await openWithSteaks()
+    await store.keepMeals(meals)
+    await store.keepMeals({ ...meals, people: 4 })
+    expect((await open()).data.meals).toEqual({ ...meals, people: 4 })
+
+    await store.clear()
+    expect((await open()).data.meals).toBeUndefined()
+  })
+})

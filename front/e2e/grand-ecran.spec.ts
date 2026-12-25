@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import type { Freezer } from '../shared/types/household'
 import type { Item } from '../shared/types/item'
-import { answerDictation, answerSync, fakeSpeech } from './helpers'
+import { answerDictation, answerMeals, answerSync, fakeSpeech } from './helpers'
 
 // Seule la mise en page est vérifiée ici : les réponses du serveur sont simulées.
 const freezers: Freezer[] = [
@@ -182,4 +182,24 @@ test('la dictée s’ouvre dans le volet, à côté du stock', async ({ page }) 
   await expect(page).toHaveURL('/')
   await expect(sheet).toBeHidden()
   await expect(page.getByText('1 produit rangé, 1 sorti')).toBeVisible()
+})
+
+test('les idées de repas s’ouvrent dans le volet, et leurs produits se voient dans le stock', async ({ page }) => {
+  await answerMeals(page, [{ name: 'Saumon au four', minutes: 25, products: [{ name: 'Pavés de saumon', quantity: 1, perPerson: true }], extras: ['Citron'], steps: ['Cuire au four.'] }])
+  await signIn(page)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Idées de repas' }).click()
+
+  const sheet = page.getByRole('complementary', { name: 'Idées de repas' })
+  await expectSideBySide(page.getByRole('heading', { name: 'Garage' }), sheet)
+  await sheet.getByRole('button', { name: /Saumon au four/ }).click()
+  await expect(sheet.getByRole('heading', { name: 'Saumon au four' })).toBeVisible()
+  await expect(page.locator('[aria-current=true]')).toContainText('Pavés de saumon')
+
+  await sheet.getByRole('button', { name: 'Toutes les idées' }).click()
+  await sheet.getByRole('button', { name: /Saumon au four/ }).click()
+  await sheet.getByRole('button', { name: 'Sortir 2 du stock' }).click()
+  await expect(page).toHaveURL('/')
+  await expect(sheet).toBeHidden()
+  await expect(page.getByText('2 sortis pour le repas')).toBeVisible()
 })

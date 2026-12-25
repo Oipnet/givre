@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Dictation;
+namespace App\Claude;
 
 /**
  * Claude ne répond pas, refuse la clé, ou aucune clé n'est configurée.

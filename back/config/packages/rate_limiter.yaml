@@ -10,3 +10,5 @@ rate_limiter:
         auth_email: { policy: sliding_window, limit: 5, interval: '15 minutes' }
         # Par personne : phrases envoyées à Claude, par App\State\ReadDictationProcessor.
         dictation: { policy: sliding_window, limit: 60, interval: '1 hour' }
+        # Par personne : idées de repas demandées à Claude, par App\State\FindMealIdeasProcessor.
+        meal_ideas: { policy: sliding_window, limit: 30, interval: '1 hour' }

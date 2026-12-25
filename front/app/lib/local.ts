@@ -6,6 +6,7 @@ import type { Item, Movement } from '../../shared/types/item'
 import type { LabelFormat } from '../../shared/types/label'
 import type { Change, SyncNotice } from '../../shared/types/sync'
 import type { SavedSentence } from './dictation'
+import type { KeptMeals } from './meals'
 import { latestMovements, replay, replayLabelFormats } from './replay'
 import type { SyncStore } from './sync'
 
@@ -27,6 +28,8 @@ export interface LocalData {
   notices: Notice[]
   /** Phrases dictées à analyser ou à vérifier, la plus ancienne en premier. Elles restent là aussi. */
   sentences: SavedSentence[]
+  /** Les dernières idées de repas reçues. */
+  meals?: KeptMeals
 }
 
 /** Le compte, son foyer, et où en est la synchronisation. Une seule ligne. */
@@ -48,6 +51,7 @@ interface Snapshot {
   queue: Change[]
   notices: Notice[]
   sentences: SavedSentence[]
+  meals?: KeptMeals
 }
 
 const NO_SESSION: Session = { key: 'session', expired: false, cursor: null, freezers: [] }
@@ -60,6 +64,8 @@ class Database extends Dexie {
   declare queue: Table<Change & { order?: number }, number>
   declare notices: EntityTable<Notice, 'id'>
   declare sentences: EntityTable<SavedSentence, 'id'>
+  /** Une seule ligne. */
+  declare meals: EntityTable<KeptMeals, 'key'>
 
   constructor(name: string) {
     super(name)
@@ -71,6 +77,7 @@ class Database extends Dexie {
       notices: 'id',
     })
     this.version(2).stores({ sentences: 'id' })
+    this.version(3).stores({ meals: 'key' })
   }
 }
 
@@ -103,13 +110,14 @@ export class LocalStore {
     const read = ++this.reads
     const saved = [...this.recent.values()].filter(({ saved }) => saved)
     const { db } = this
-    const snapshot = await db.transaction('r', db.session, db.items, db.queue, db.notices, db.sentences, async (): Promise<Snapshot> => ({
+    const snapshot = await db.transaction('r', [db.session, db.items, db.queue, db.notices, db.sentences, db.meals], async (): Promise<Snapshot> => ({
       session: await db.session.get('session') ?? NO_SESSION,
       items: await db.items.toArray(),
       queue: (await db.queue.orderBy('order').toArray()).map(withoutOrder),
       notices: await db.notices.toArray(),
       // Un UUID v7 commence par son heure de création.
       sentences: await db.sentences.orderBy('id').toArray(),
+      meals: await db.meals.get('last'),
     }))
     // Une lecture plus récente est déjà affichée.
     if (read < this.shownRead) return
@@ -121,7 +129,7 @@ export class LocalStore {
   }
 
   private show() {
-    const { session, items, queue: stored, notices, sentences } = this.snapshot
+    const { session, items, queue: stored, notices, sentences, meals } = this.snapshot
     const known = new Set(stored.map(({ id }) => id))
     const queue = [...stored, ...[...this.recent.values()].map(({ change }) => change).filter(({ id }) => !known.has(id))]
 
@@ -129,6 +137,7 @@ export class LocalStore {
     if (session.account && !session.expired) {
       this.data.account = session.account
       this.data.household = session.household
+      this.data.meals = meals
       if (session.household && session.cursor !== null) {
         this.data.freezers = session.freezers
         this.data.labelFormats = replayLabelFormats(session.labelFormats ?? [], queue)
@@ -265,6 +274,12 @@ export class LocalStore {
   /** Remet une phrase retirée, telle qu'elle était. */
   async restoreSentence(sentence: SavedSentence): Promise<void> {
     await this.db.sentences.put(sentence)
+    await this.written()
+  }
+
+  /** Garde les dernières idées de repas, à la place des précédentes. */
+  async keepMeals(meals: KeptMeals): Promise<void> {
+    await this.db.meals.put(meals)
     await this.written()
   }
 

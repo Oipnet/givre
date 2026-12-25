@@ -15,9 +15,12 @@ export interface Deadline {
 const DAY = 86_400_000
 const monthAndYear = new Intl.DateTimeFormat('fr-FR', { month: 'short', year: 'numeric', timeZone: 'UTC' })
 
+/** Jours entiers entre aujourd'hui et la date limite, négatif si elle est dépassée. */
+export const daysLeft = (bestBefore: string, now = today()) => Math.round((Date.parse(bestBefore) - Date.parse(now)) / DAY)
+
 /** Les deux dates sont au format AAAA-MM-JJ. Le jour de la date limite, l'article est encore bon. */
 export function deadline(bestBefore: string, now = today()): Deadline {
-  const days = Math.round((Date.parse(bestBefore) - Date.parse(now)) / DAY)
+  const days = daysLeft(bestBefore, now)
 
   if (days < 0) return { etat: 'depasse', texte: `Dépassé de ${-days} j` }
   if (days === 0) return { etat: 'bientot', texte: 'Dernier jour' }
