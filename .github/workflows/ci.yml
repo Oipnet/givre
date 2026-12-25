@@ -78,22 +78,22 @@ jobs:
     timeout-minutes: 30
     env:
       COMPOSE_FILE: compose.yaml:compose.prod.yaml:compose.e2e.yaml
-      COMPOSE_ENV_FILES: .env.prod
     steps:
       - uses: actions/checkout@v7
       - name: Générer une configuration jetable
         run: |
           {
-            echo "SERVER_NAME=http://localhost"
-            echo "PUBLIC_URL=http://localhost"
+            echo "DOMAIN=localhost"
             echo "MAILER_DSN=smtp://mailpit:1025"
             echo "MAILER_FROM=Givre <givre@example.com>"
             echo "APP_SECRET=$(openssl rand -hex 32)"
             echo "JWT_SECRET=$(openssl rand -hex 32)"
             echo "POSTGRES_PASSWORD=$(openssl rand -hex 32)"
-          } > .env.prod
+          } > .env
       - name: Construire et démarrer les images de production
-        run: docker compose up --detach --build --wait
+        run: |
+          docker network create traefik
+          docker compose up --detach --build --wait
       - uses: pnpm/action-setup@v6
         with:
           package_json_file: front/package.json

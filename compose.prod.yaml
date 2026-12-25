@@ -1,8 +1,18 @@
-# Production : docker compose --env-file .env.prod -f compose.yaml -f compose.prod.yaml up -d --build
+# Production, derrière Traefik. Mode d'emploi : docs/mise-en-ligne.md
+#
+# Traefik ──(traefik)──> front ──(api)──> app ──(donnees)──> database
+#
+# Aucun port n'est publié : Traefik ne joint que « front », et seuls « app » et ses tâches joignent la base.
+x-service: &service
+  restart: unless-stopped
+  # Ce format limite de lui-même la taille des journaux.
+  logging:
+    driver: local
+
 x-symfony: &symfony
   APP_SECRET: ${APP_SECRET:?Générer un secret}
   JWT_SECRET: ${JWT_SECRET:?Générer un secret}
-  DEFAULT_URI: ${PUBLIC_URL:?Indiquer l'adresse de l'appli}
+  DEFAULT_URI: https://${DOMAIN:?Indiquer le nom de domaine}
   MAILER_DSN: ${MAILER_DSN:?Indiquer le serveur d'envoi des emails}
   MAILER_FROM: ${MAILER_FROM:?Indiquer l'expéditeur des emails}
   DATABASE_URL: postgresql://givre:${POSTGRES_PASSWORD:?Générer un mot de passe}@database:5432/givre?serverVersion=18&charset=utf8
@@ -12,38 +22,85 @@ x-symfony: &symfony
 
 services:
   app:
+    <<: *service
     build:
       target: prod
-    restart: unless-stopped
-    environment:
-      <<: *symfony
-      SERVER_NAME: ${SERVER_NAME:?Indiquer le nom de domaine}
-    ports:
-      - '80:80'
-      - '443:443'
-      - '443:443/udp'
-    volumes:
-      - caddy_data:/data
-      - caddy_config:/config
+    environment: *symfony
+    networks:
+      api:
+        # Le réseau de Traefik est partagé : un autre projet peut y avoir un service « app ».
+        aliases: [givre-api]
+      donnees:
+      sortie:
 
   reminders:
+    <<: *service
     build:
       target: prod
-    restart: unless-stopped
     environment: *symfony
+    networks: [donnees, sortie]
 
   front:
+    <<: *service
     build:
       target: prod
-    restart: unless-stopped
+    environment:
+      NUXT_SYMFONY_URL: http://givre-api:8080
+    networks: [traefik, api]
+    labels:
+      traefik.enable: true
+      traefik.docker.network: ${TRAEFIK_NETWORK:-traefik}
+      traefik.http.routers.givre.rule: Host(`${DOMAIN}`)
+      traefik.http.routers.givre.entrypoints: ${TRAEFIK_ENTRYPOINT:-websecure}
+      traefik.http.routers.givre.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      traefik.http.routers.givre.middlewares: givre-compression,givre-taille
+      traefik.http.services.givre.loadbalancer.server.port: 3000
+      traefik.http.middlewares.givre-compression.compress: true
+      # Le serveur Nuxt lit une demande en entier avant de la vérifier. La plus grosse attendue est une photo, de 2 Mo.
+      traefik.http.middlewares.givre-taille.buffering.maxRequestBodyBytes: 5000000
 
   database:
-    restart: unless-stopped
+    <<: *service
     environment:
       POSTGRES_DB: givre
       POSTGRES_USER: givre
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    networks: [donnees]
 
-volumes:
-  caddy_data:
-  caddy_config:
+  # Enregistre la base chaque jour dans BACKUP_DIR.
+  backup:
+    <<: *service
+    image: postgres:18-alpine
+    command: ['sh', '-c', 'while true; do sh /backup.sh; sleep 86400; done']
+    init: true
+    environment:
+      PGHOST: database
+      PGDATABASE: givre
+      PGUSER: givre
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_DAYS: ${BACKUP_DAYS:-14}
+    healthcheck:
+      # En échec si la dernière sauvegarde réussie a plus de 25 heures.
+      test: ['CMD-SHELL', 'find /backups -name "givre-*.dump" -mmin -1500 | grep -q .']
+      start_period: 60s
+      interval: 60s
+    depends_on:
+      database:
+        condition: service_healthy
+    volumes:
+      - ./deploy/backup.sh:/backup.sh:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+    networks: [donnees]
+
+networks:
+  # Créé par Traefik, et partagé avec les autres sites du serveur.
+  traefik:
+    external: true
+    name: ${TRAEFIK_NETWORK:-traefik}
+  # « internal » : ni entrée ni sortie vers Internet.
+  api:
+    internal: true
+  donnees:
+    internal: true
+  # Emails, notifications et Claude.
+  sortie:

@@ -5,11 +5,9 @@ services:
     build:
       target: dev
     environment:
-      SERVER_NAME: ':80'
       DEFAULT_URI: http://localhost:${APP_PORT:-8080}
       MAILER_DSN: smtp://mailpit:1025
     ports:
-      - '${APP_PORT:-8080}:80'
       # API et sa documentation, sur cette machine seulement.
       - '127.0.0.1:${API_PORT:-8081}:8080'
     volumes:
@@ -26,6 +24,8 @@ services:
   front:
     build:
       target: dev
+    ports:
+      - '${APP_PORT:-8080}:3000'
     volumes:
       - ./front:/app
       - front_node_modules:/app/node_modules
