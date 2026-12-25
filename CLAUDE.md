@@ -63,12 +63,20 @@ La même recherche répond à « est-ce qu'on en a ? » : `app/lib/search.ts` ch
 - « Sortir » prend le lot congelé le plus tôt, tous tiroirs confondus, puis le suivant (`planExit()`), alors que « −1 » prend le plus urgent de sa ligne.
 - Un code nouveau passe par `server/api/products/[code].get.ts`, qui interroge Open Food Facts (`server/utils/open-food-facts.ts`) : `GET https://world.openfoodfacts.org/api/v2/product/{code}.json?fields=…`. Champs lus : `status` (1 si le produit existe), `product_name_fr`, `product_name`, `categories_tags`, `product_quantity`, `product_quantity_unit`. Limite annoncée : 15 lectures par minute et par adresse IP, celle du serveur.
 
+### Dictée
+
+- `/dicter` sur téléphone, `/?dictee` dans le volet sur grand écran : `UxEcranDictee` écoute (`app/utils/speech.ts`), ou laisse écrire, fait analyser la phrase, puis montre ce qui entre et ce qui sort. Rien n'est enregistré avant « Tout ranger », qui écrit tout en une fois (`settle()` de `useItems()`) et s'annule en une fois.
+- L'écoute demande HTTPS, sauf sur `localhost`, et souvent du réseau. Chaque panne mène au champ de texte, avec sa raison.
+- `app/lib/dictation.ts` complète la réponse du serveur avec le stock : un nom déjà connu du foyer passe avant celui de Claude, et une sortie prend le lot le plus ancien de l'endroit dit, puis des autres. Un nom qui ne correspond à rien est montré, et ne sort rien.
+- Sans réseau, la phrase va dans la table `sentences` de l'appareil et sur l'accueil (`UxPhraseEnAttente`). `readKept()` l'analyse après une synchronisation réussie ; la personne vérifie toujours avant de ranger.
+- Aucun test n'appelle Claude : `answerDictation()` et `fakeSpeech()` (`e2e/helpers.ts`), `FakeClaude` côté Symfony.
+
 ### Hors ligne
 
 L'appli lit et écrit d'abord sur l'appareil, dans IndexedDB (Dexie, `app/lib/local.ts`) ; le serveur suit.
 
 - `LocalStore` garde à part la copie des données du serveur et la file des changements. L'écran montre la file rejouée sur la copie (`app/lib/replay.ts`) : il n'y a rien à défaire après un échec ou un refus.
-- **Un article ou un stock ne se modifie qu'en ajoutant un changement à la file**, avec `add()`, `move()` et `update()` de `useItems()`. Ils n'attendent pas le serveur. Congélateurs, membres et photos se modifient en ligne seulement ; `useFreezers()` et `useProduct()` envoient d'abord la file.
+- **Un article, un stock ou un format d'étiquettes ne se modifie qu'en ajoutant un changement à la file**, avec `add()`, `move()` et `update()` de `useItems()`. Ils n'attendent pas le serveur. Congélateurs, membres et photos se modifient en ligne seulement ; `useFreezers()` et `useProduct()` envoient d'abord la file.
 - **La liste des articles ne se lit que par la synchronisation** (`useSync()`, moteur dans `app/lib/sync.ts`). Une autre lecture contiendrait des changements encore dans la file, qui seraient comptés deux fois.
 - `load()` rend la main tout de suite si l'appareil a déjà une copie. `sync()` attend le serveur et échoue sans réseau. Un envoi raté est repris seul, au retour du réseau ou après un délai.
 - Le compte vient de l'appareil : une session refusée (401) renvoie à la connexion sans effacer la file. Se déconnecter efface tout, comme se connecter avec un autre compte.
@@ -95,6 +103,13 @@ Sur grand écran, l'accueil ouvre la fiche (`/?produit=…`) et le rangement (`/
 - Le résumé (`app/lib/week.ts`) se calcule sur l'appareil, à partir de ses mouvements. Une correction en moins compte comme une sortie ; un ajout ou une sortie annulés ne comptent pas.
 
 Une page charge ses données par un composable (`app/composables/`). Les types échangés entre `server/` et `app/` sont dans `shared/types/`.
+
+### Étiquettes
+
+- `app/lib/label-formats.ts` calcule la place des étiquettes et vérifie les réglages, `app/lib/labels.ts` met en page une étiquette, `app/lib/pdf.ts` écrit le PDF. Tout est en millimètres, et rien ne demande de réseau.
+- **On imprime un PDF, pas la page** : c'est le seul moyen d'avoir des dimensions justes partout. Sur téléphone, il part par le menu de partage ; sur ordinateur, il s'ouvre dans un onglet. `drawLabel()` dessine l'aperçu et l'impression : les deux ne peuvent pas différer.
+- Le QR code porte `labelAddress()` : l'origine, `/E/`, puis l'identifiant de l'article en 26 caractères, tout en majuscules. Des étiquettes collées restent des mois au congélateur : cette forme doit toujours pouvoir se lire. `readLabelAddress()` ignore le domaine.
+- Les réglages (`/etiquettes`) appartiennent au foyer. Ils passent par la file, avec le changement `labelFormat.update` ; le serveur ne garde que ceux que le foyer a changés, les valeurs par défaut sont dans `DEFAULT_FORMATS`. Leurs bornes sont aussi dans `SheetFormat` et `ThermalFormat` : changer les deux.
 
 ## Application installée
 
@@ -128,6 +143,7 @@ Une page charge ses données par un composable (`app/composables/`). Les types �
 - Un article et un mouvement sont créés avec un UUID v7 choisi par le client. `ReplayableCreation` rend la donnée déjà créée quand la même demande revient, et 409 si l'identifiant sert à autre chose. L'utiliser pour toute création que le client peut renvoyer.
 - **Synchronisation** : `POST /households/{householdId}/sync` reçoit la file d'un appareil (`ChangeApplier`, une transaction par changement) et rend ce qui a changé depuis `since`. Les types et leurs règles sont dans `front/shared/types/sync.ts`. Un téléphone peut garder une ancienne version de l'appli : ajouter un champ est permis, en retirer un ou changer son sens ne l'est pas.
 - Un changement incorrect est rendu dans `refused`, jamais par une erreur HTTP : elle bloquerait la file de l'appareil.
+- **Dictée** : `POST /households/{householdId}/dictations` transforme une phrase en produits, sans rien enregistrer. `SentenceReader` (`src/Dictation/`) appelle Claude avec un schéma JSON, puis vérifie chaque champ. Il n'envoie que la phrase et les congélateurs avec leurs emplacements : ni nom, ni email. Sans `ANTHROPIC_API_KEY`, la réponse est 503 et l'appli propose la saisie à la main. Limite : 60 phrases par heure et par personne.
 - `RevisionListener` numérote tout changement d'un article ou d'un mouvement enregistré par Doctrine. Une écriture en SQL ou en DQL lui échappe : appeler alors `RevisionLog::record()`, sinon les autres appareils ne la voient pas.
 - Le dernier modifié gagne, champ par champ : chaque setter de `Item` appelle `markEdited()`.
 - La photo d'un article est une image JPEG, dans sa propre table (`Photo`). L'API la donne en base64, dans du JSON ; `server/` la convertit. Le navigateur la réduit avant l'envoi, ce qui retire aussi ses métadonnées (`app/utils/photo.ts`). `photoId` change avec elle.

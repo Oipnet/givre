@@ -9,6 +9,8 @@ use App\ApiResource\NewMovement;
 use App\Entity\Compartment;
 use App\Entity\Household;
 use App\Entity\Item;
+use App\Entity\SheetFormat;
+use App\Entity\ThermalFormat;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
@@ -54,6 +56,12 @@ final readonly class ChangeApplier
                 'item.update' => $this->updateItem(
                     $this->findItem($household, $change['item'] ?? null),
                     array_intersect_key(self::fields($change['fields'] ?? null), array_flip(self::EDITABLE)),
+                    self::readTime($change['at'] ?? null)->add($clockShift),
+                ),
+                'labelFormat.update' => $this->updateLabelFormat(
+                    $household,
+                    self::readLabelOutput($change['output'] ?? null),
+                    self::fields($change['format'] ?? null),
                     self::readTime($change['at'] ?? null)->add($clockShift),
                 ),
                 'movement' => $this->createMovement($household, self::fields($change['movement'] ?? null)),
@@ -127,6 +135,35 @@ final readonly class ChangeApplier
         });
 
         return null === $result['refused'] ? $result['adjusted'] : throw new ChangeRefused($result['refused']);
+    }
+
+    /**
+     * Le réglage le plus récent d'une sortie remplace l'autre en entier : des mesures mélangées ne tiendraient pas ensemble.
+     *
+     * @param class-string<SheetFormat|ThermalFormat> $class
+     * @param array<string, mixed>                    $fields
+     */
+    private function updateLabelFormat(Household $household, string $class, array $fields, \DateTimeImmutable $at): null
+    {
+        $format = $this->read($class, $fields, []);
+        $this->entityManager->wrapInTransaction(function () use ($household, $format, $at): void {
+            $this->entityManager->refresh($household, LockMode::PESSIMISTIC_WRITE);
+            $household->setLabelFormat($format, min($at, new \DateTimeImmutable()));
+        });
+
+        return null;
+    }
+
+    /**
+     * @return class-string<SheetFormat|ThermalFormat>
+     */
+    private static function readLabelOutput(mixed $value): string
+    {
+        return match ($value) {
+            SheetFormat::OUTPUT => SheetFormat::class,
+            ThermalFormat::OUTPUT => ThermalFormat::class,
+            default => throw new ChangeRefused('Cette modification est inconnue. Mettez Givre à jour.'),
+        };
     }
 
     /**

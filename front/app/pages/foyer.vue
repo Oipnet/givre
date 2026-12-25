@@ -169,6 +169,17 @@ onMounted(loading.submit)
         </template>
       </UxCarte>
       <UxCarte
+        titre="Étiquettes"
+        sous-titre="La planche A4 et l’imprimante thermique du foyer."
+      >
+        <UxBouton
+          icone="imprimer"
+          vers="/etiquettes"
+        >
+          Régler les formats
+        </UxBouton>
+      </UxCarte>
+      <UxCarte
         v-if="!installed && notifications !== 'install'"
         titre="Application"
         sous-titre="Depuis l’écran d’accueil, Givre s’ouvre en un geste, même sans réseau."

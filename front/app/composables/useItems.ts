@@ -35,9 +35,15 @@ export function useItems() {
   const moveAll = (type: NewMovement['type'], moves: { itemId: string, quantity: number }[]) =>
     save(...moves.map(({ itemId, quantity }) => movement(itemId, type, quantity)))
 
+  const creation = (draft: Draft): Change[] =>
+    [{ ...now(), kind: 'item.create', item: toNewItem(draft) }, movement(draft.itemId, 'entry', draft.quantity, draft.entryId)]
+
   /** Crée l'article et son entrée en stock. */
-  const add = (draft: Draft) =>
-    save({ ...now(), kind: 'item.create', item: toNewItem(draft) }, movement(draft.itemId, 'entry', draft.quantity, draft.entryId))
+  const add = (draft: Draft) => save(...creation(draft))
+
+  /** Range et sort plusieurs produits d'un coup, tous ou aucun. Les quantités à sortir sont positives. */
+  const settle = (drafts: Draft[], exits: { itemId: string, quantity: number }[]) =>
+    save(...drafts.flatMap(creation), ...exits.map(({ itemId, quantity }) => movement(itemId, 'exit', -quantity)))
 
   /**
    * Enregistre ce qui a changé depuis `item`. Une nouvelle quantité devient une correction : la quantité comptée
@@ -76,5 +82,5 @@ export function useItems() {
     return { saved, undo }
   }
 
-  return { items, load, add, move, moveAll, update, check }
+  return { items, load, add, move, moveAll, settle, update, check }
 }

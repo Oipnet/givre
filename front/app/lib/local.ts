@@ -3,8 +3,10 @@ import { Dexie } from 'dexie'
 import type { Account } from '../../shared/types/account'
 import type { Freezer, Household } from '../../shared/types/household'
 import type { Item, Movement } from '../../shared/types/item'
+import type { LabelFormat } from '../../shared/types/label'
 import type { Change, SyncNotice } from '../../shared/types/sync'
-import { latestMovements, replay } from './replay'
+import type { SavedSentence } from './dictation'
+import { latestMovements, replay, replayLabelFormats } from './replay'
 import type { SyncStore } from './sync'
 
 /** Un changement refusé, ou enregistré autrement que demandé, à montrer jusqu'à ce que la personne l'ait lu. */
@@ -18,9 +20,13 @@ export interface LocalData {
   /** Absents tant que le serveur ne les a jamais donnés. */
   items?: Item[]
   freezers?: Freezer[]
+  /** Seulement les formats d'étiquettes réglés par le foyer. */
+  labelFormats?: LabelFormat[]
   /** Changements à envoyer, dans l'ordre. Ils restent là quand la session se termine. */
   queue: Change[]
   notices: Notice[]
+  /** Phrases dictées à analyser ou à vérifier, la plus ancienne en premier. Elles restent là aussi. */
+  sentences: SavedSentence[]
 }
 
 /** Le compte, son foyer, et où en est la synchronisation. Une seule ligne. */
@@ -32,6 +38,8 @@ interface Session {
   household?: Household
   cursor: string | null
   freezers: Freezer[]
+  /** Absent d'un appareil qui n'a pas synchronisé depuis l'arrivée des étiquettes. */
+  labelFormats?: LabelFormat[]
 }
 
 interface Snapshot {
@@ -39,6 +47,7 @@ interface Snapshot {
   items: Item[]
   queue: Change[]
   notices: Notice[]
+  sentences: SavedSentence[]
 }
 
 const NO_SESSION: Session = { key: 'session', expired: false, cursor: null, freezers: [] }
@@ -50,6 +59,7 @@ class Database extends Dexie {
   /** `order` garde l'ordre des changements : deux UUID créés à la même milliseconde n'en ont pas. */
   declare queue: Table<Change & { order?: number }, number>
   declare notices: EntityTable<Notice, 'id'>
+  declare sentences: EntityTable<SavedSentence, 'id'>
 
   constructor(name: string) {
     super(name)
@@ -60,6 +70,7 @@ class Database extends Dexie {
       queue: '++order, id',
       notices: 'id',
     })
+    this.version(2).stores({ sentences: 'id' })
   }
 }
 
@@ -70,12 +81,12 @@ class Database extends Dexie {
  * Un changement est visible dans `data` tout de suite, avant son écriture : un deuxième appui rapide voit le premier.
  */
 export class LocalStore {
-  data: LocalData = { queue: [], notices: [] }
+  data: LocalData = { queue: [], notices: [], sentences: [] }
 
   private readonly db: Database
   /** Prévient les autres onglets, qui partagent la même base. */
   private readonly channel: BroadcastChannel
-  private snapshot: Snapshot = { session: NO_SESSION, items: [], queue: [], notices: [] }
+  private snapshot: Snapshot = { session: NO_SESSION, items: [], queue: [], notices: [], sentences: [] }
   /** Changements faits ici et absents de `snapshot`. `saved` devient vrai une fois écrits. */
   private readonly recent = new Map<string, { change: Change, saved: boolean }>()
   private reads = 0
@@ -92,11 +103,13 @@ export class LocalStore {
     const read = ++this.reads
     const saved = [...this.recent.values()].filter(({ saved }) => saved)
     const { db } = this
-    const snapshot = await db.transaction('r', db.session, db.items, db.queue, db.notices, async (): Promise<Snapshot> => ({
+    const snapshot = await db.transaction('r', db.session, db.items, db.queue, db.notices, db.sentences, async (): Promise<Snapshot> => ({
       session: await db.session.get('session') ?? NO_SESSION,
       items: await db.items.toArray(),
       queue: (await db.queue.orderBy('order').toArray()).map(withoutOrder),
       notices: await db.notices.toArray(),
+      // Un UUID v7 commence par son heure de création.
+      sentences: await db.sentences.orderBy('id').toArray(),
     }))
     // Une lecture plus récente est déjà affichée.
     if (read < this.shownRead) return
@@ -108,16 +121,17 @@ export class LocalStore {
   }
 
   private show() {
-    const { session, items, queue: stored, notices } = this.snapshot
+    const { session, items, queue: stored, notices, sentences } = this.snapshot
     const known = new Set(stored.map(({ id }) => id))
     const queue = [...stored, ...[...this.recent.values()].map(({ change }) => change).filter(({ id }) => !known.has(id))]
 
-    this.data = { queue, notices }
+    this.data = { queue, notices, sentences }
     if (session.account && !session.expired) {
       this.data.account = session.account
       this.data.household = session.household
       if (session.household && session.cursor !== null) {
         this.data.freezers = session.freezers
+        this.data.labelFormats = replayLabelFormats(session.labelFormats ?? [], queue)
         this.data.items = replay(items, queue, session.account.firstName)
       }
     }
@@ -159,10 +173,12 @@ export class LocalStore {
       if (session.household?.id === household?.id) return db.session.put({ ...session, household })
 
       const lost = countChanges(await db.queue.toArray())
+      const sentences = await db.sentences.count()
       await this.erase()
       await db.session.put({ ...NO_SESSION, account: session.account, expired: session.expired, household })
-      if (lost && session.household) {
-        await db.notices.put({ id: session.household.id, message: `Vous n’êtes plus dans le foyer « ${session.household.name} » : ${modifications(lost)} n’${lost > 1 ? 'ont' : 'a'} pas été envoyée${lost > 1 ? 's' : ''}.` })
+      if (lost + sentences && session.household) {
+        const plural = lost + sentences > 1
+        await db.notices.put({ id: session.household.id, message: `Vous n’êtes plus dans le foyer « ${session.household.name} » : ${describeUnsent(lost, sentences)} n’${plural ? 'ont' : 'a'} pas été envoyée${plural ? 's' : ''}.` })
       }
     })
     await this.written()
@@ -212,7 +228,7 @@ export class LocalStore {
           await db.movements.bulkPut(response.movements)
           await db.notices.bulkPut([...response.refused, ...response.adjusted].flatMap(label))
           await db.queue.where('id').anyOf(sent.map(({ id }) => id)).delete()
-          await db.session.put({ ...session, cursor: response.cursor, freezers: response.freezers })
+          await db.session.put({ ...session, cursor: response.cursor, freezers: response.freezers, labelFormats: response.labelFormats })
         })
         await this.written()
       },
@@ -226,6 +242,29 @@ export class LocalStore {
 
   async dismiss(noticeId: string): Promise<void> {
     await this.db.notices.delete(noticeId)
+    await this.written()
+  }
+
+  /** Garde une phrase, ou remplace son texte : elle est alors à analyser de nouveau. */
+  async keepSentence(id: string, text: string): Promise<void> {
+    await this.db.sentences.put({ id, text })
+    await this.written()
+  }
+
+  /** Note ce que l'analyse a donné, sauf si la phrase a été modifiée ou retirée entre-temps. */
+  async answerSentence({ id, text }: SavedSentence, answer: Pick<SavedSentence, 'products' | 'failed'>): Promise<void> {
+    await this.db.sentences.where('id').equals(id).and(sentence => sentence.text === text).modify(answer)
+    await this.written()
+  }
+
+  async removeSentence(id: string): Promise<void> {
+    await this.db.sentences.delete(id)
+    await this.written()
+  }
+
+  /** Remet une phrase retirée, telle qu'elle était. */
+  async restoreSentence(sentence: SavedSentence): Promise<void> {
+    await this.db.sentences.put(sentence)
     await this.written()
   }
 
@@ -269,6 +308,7 @@ function labeller(items: readonly Item[], sent: readonly Change[]) {
 }
 
 function targetOf(change: Change): string {
+  if (change.kind === 'labelFormat.update') return `labels ${change.output}`
   if (change.kind === 'item.create') return change.item.id
   return change.kind === 'item.update' ? change.itemId : change.movement.itemId
 }
@@ -279,6 +319,12 @@ export function countChanges(changes: readonly Change[]): number {
 }
 
 export const modifications = (count: number) => `${count} modification${count > 1 ? 's' : ''}`
+
+/** Ce qui serait perdu en effaçant l'appareil : « 2 modifications et 1 phrase dictée ». Vide s'il n'y a rien. */
+export function describeUnsent(changes: number, sentences: number): string {
+  return [changes && modifications(changes), sentences && `${sentences} phrase${sentences > 1 ? 's' : ''} dictée${sentences > 1 ? 's' : ''}`]
+    .filter(Boolean).join(' et ')
+}
 
 /** Ce qu'a donné la dernière synchronisation. `slow` : l'envoi en cours dure. */
 export type Connection = 'ok' | 'slow' | 'offline' | 'unavailable'

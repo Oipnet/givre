@@ -1,4 +1,5 @@
 import type { Item, Movement } from '../../shared/types/item'
+import type { LabelFormat } from '../../shared/types/label'
 import type { Change } from '../../shared/types/sync'
 
 /**
@@ -9,6 +10,7 @@ export function replay(items: readonly Item[], changes: readonly Change[], first
   const shown = new Map(items.map(item => [item.id, item]))
 
   for (const change of changes) {
+    if (change.kind === 'labelFormat.update') continue
     if (change.kind === 'item.create') {
       const { item } = change
       if (!shown.has(item.id)) shown.set(item.id, { ...item, addedBy: firstName, quantity: 0, balance: 0, photoId: null, checkedAt: null, movedAt: null })
@@ -24,6 +26,15 @@ export function replay(items: readonly Item[], changes: readonly Change[], first
     const balance = item.balance + quantity
     const movedAt = item.movedAt && Date.parse(item.movedAt) > Date.parse(occurredAt) ? item.movedAt : occurredAt
     shown.set(item.id, { ...item, balance, quantity: Math.max(0, balance), movedAt })
+  }
+  return [...shown.values()]
+}
+
+/** Rejoue de même les réglages d'étiquettes. */
+export function replayLabelFormats(formats: readonly LabelFormat[], changes: readonly Change[]): LabelFormat[] {
+  const shown = new Map(formats.map(format => [format.output, format]))
+  for (const change of changes) {
+    if (change.kind === 'labelFormat.update') shown.set(change.output, { output: change.output, format: change.format } as LabelFormat)
   }
   return [...shown.values()]
 }

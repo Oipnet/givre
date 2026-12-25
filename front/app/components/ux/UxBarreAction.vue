@@ -67,8 +67,8 @@ if (entete) {
       v-if="dictee"
       icone="micro"
       libelle="Dicter"
-      variante="action"
-      taille="geante"
+      :variante="entete ? 'touche' : 'action'"
+      :taille="entete ? 'grande' : 'geante'"
       @click="emit('dicter')"
     />
   </div>

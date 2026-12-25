@@ -96,6 +96,7 @@ final readonly class SynchronizeProcessor implements ProcessorInterface
 
         /** @var list<Item> $changedItems */
         $changedItems = $items->getQuery()->getResult();
+        $household = $this->entityManager->find(Household::class, $householdId) ?? throw new \LogicException('Le foyer vient d\'être lu.');
         $freezers = $this->entityManager->getRepository(Freezer::class)->findBy(['household' => $householdId], ['position' => 'ASC', 'id' => 'ASC']);
 
         return new Synchronization(
@@ -106,6 +107,7 @@ final readonly class SynchronizeProcessor implements ProcessorInterface
             $this->normalize($this->stock->read($changedItems), 'item:read'),
             $this->normalize($movements->getQuery()->getResult(), 'movement:read'),
             $this->normalize($freezers, 'freezer:read'),
+            $household->getLabelFormats(),
         );
     }
 

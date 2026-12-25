@@ -1,8 +1,8 @@
 <script setup lang="ts" generic="T extends string | number">
-/** Un choix parmi quelques options, toutes visibles. Pour une longue rangée qui défile, voir UxFiltres. */
+/** Un choix parmi quelques options, toutes visibles. Pour une longue rangée qui défile, voir UxFiltres. Des `detail` les mettent en deux colonnes. */
 defineProps<{
   libelle: string
-  options: readonly { valeur: T, libelle: string }[]
+  options: readonly { valeur: T, libelle: string, detail?: string }[]
   erreur?: string
 }>()
 
@@ -24,17 +24,21 @@ const id = useId()
     >
       {{ libelle }}
     </p>
-    <div class="flex flex-wrap gap-2">
+    <div :class="options.some(({ detail }) => detail) ? 'grid grid-cols-2 gap-3' : 'flex flex-wrap gap-2'">
       <button
         v-for="option in options"
         :key="option.valeur"
         type="button"
         :aria-pressed="option.valeur === choix"
-        class="min-h-14 rounded-2xl border-2 px-4 font-medium"
+        class="min-h-14 rounded-2xl border-2 px-4 py-2 font-medium"
         :class="[option.valeur === choix ? 'border-action bg-action text-action-encre' : 'border-trait bg-fond text-encre', UX_APPUI, UX_FOCUS]"
         @click="choix = option.valeur"
       >
         {{ option.libelle }}
+        <span
+          v-if="option.detail"
+          class="block text-base font-normal"
+        >{{ option.detail }}</span>
       </button>
     </div>
     <p
