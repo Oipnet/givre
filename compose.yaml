@@ -6,6 +6,8 @@ services:
   app:
     build:
       context: ./back
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     depends_on:
       database:
         condition: service_healthy

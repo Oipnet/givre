@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import type { Freezer } from '../shared/types/household'
 import type { Item } from '../shared/types/item'
-import { answerSync } from './helpers'
+import { answerDictation, answerSync, fakeSpeech } from './helpers'
 
 // Seule la mise en page est vérifiée ici : les réponses du serveur sont simulées.
 const freezers: Freezer[] = [
@@ -44,8 +44,11 @@ async function box(locator: Locator) {
 }
 
 async function expectSideBySide(left: Locator, right: Locator) {
-  const [a, b] = [await box(left), await box(right)]
-  expect(a.x + a.width).toBeLessThanOrEqual(b.x)
+  // Un volet qui s'ouvre déplace le stock : les deux mesures se refont jusqu'à venir du même affichage.
+  await expect(async () => {
+    const [a, b] = [await box(left), await box(right)]
+    expect(a.x + a.width).toBeLessThanOrEqual(b.x)
+  }).toPass({ timeout: 5_000 })
 }
 
 test('la connexion place le formulaire à côté du dessin', async ({ page }) => {
@@ -160,4 +163,23 @@ test('une fenêtre trop étroite pour le volet ouvre la page', async ({ page }) 
   await page.setViewportSize({ width: 800, height: 900 })
   await expect(page).toHaveURL('/produits/i1')
   await expect(page.getByRole('heading', { name: 'Pavés de saumon' })).toBeVisible()
+})
+
+test('la dictée s’ouvre dans le volet, à côté du stock', async ({ page }) => {
+  await fakeSpeech(page, { heard: 'j’ai pris un pavé de saumon et mis une glace' })
+  await answerDictation(page, [{ name: 'pavé de saumon', action: 'exit' }, { name: 'Glace' }])
+  await signIn(page)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Dicter', exact: true }).click()
+
+  const sheet = page.getByRole('complementary', { name: 'Dictée' })
+  await expectSideBySide(page.getByRole('heading', { name: 'Garage' }), sheet)
+  await expect(sheet).toContainText('j’ai pris un pavé de saumon')
+  await sheet.getByRole('button', { name: 'J’ai fini' }).click()
+  await expect(sheet.getByRole('heading', { name: 'Ce qui sort' })).toBeVisible()
+  await sheet.getByRole('button', { name: 'Ranger et sortir' }).click()
+
+  await expect(page).toHaveURL('/')
+  await expect(sheet).toBeHidden()
+  await expect(page.getByText('1 produit rangé, 1 sorti')).toBeVisible()
 })

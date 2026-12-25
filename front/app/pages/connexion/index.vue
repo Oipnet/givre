@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { modifications } from '~/lib/local'
+import { describeUnsent } from '~/lib/local'
 import { afterLogin, readInvitation, withInvitation } from '~/lib/invitation'
 
 /** Présente si la personne vient du lien d'une invitation. */
@@ -7,6 +7,8 @@ const invitation = readInvitation(useRoute().hash)
 
 const { signedIn } = useAccount()
 const { waiting } = useSync()
+const { data } = useLocal()
+const unsent = computed(() => describeUnsent(waiting.value, data.value.sentences.length))
 
 const email = ref('')
 const password = ref('')
@@ -41,8 +43,8 @@ function toggleMethod() {
       />
     </template>
 
-    <UxTexte v-if="waiting">
-      {{ modifications(waiting) }} en attente sur cet appareil. Reconnectez-vous avec le même compte pour ne rien perdre.
+    <UxTexte v-if="unsent">
+      {{ unsent }} en attente sur cet appareil. Reconnectez-vous avec le même compte pour ne rien perdre.
     </UxTexte>
     <UxLienEnvoye
       v-if="linkSent"

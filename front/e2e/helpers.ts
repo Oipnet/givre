@@ -1,4 +1,5 @@
 import type { APIRequestContext, Page } from '@playwright/test'
+import type { DictatedProduct } from '../shared/types/dictation'
 import type { Item, NewItem, NewMovement } from '../shared/types/item'
 import type { Change, SyncRequest, SyncResponse } from '../shared/types/sync'
 import { expect } from '@playwright/test'
@@ -119,4 +120,41 @@ export async function openWith(page: Page, stock: { name: string, quantity: numb
     expect((await page.request.post('/api/movements', { headers, data: entry })).ok()).toBe(true)
   }
   await page.reload()
+}
+
+/** Remplace la reconnaissance vocale du navigateur : elle entend `heard`, ou échoue avec `error`. */
+export function fakeSpeech(page: Page, { heard = '', error = '' }: { heard?: string, error?: string }) {
+  return page.addInitScript(({ heard, error }) => {
+    class FakeRecognition {
+      onresult?: (event: unknown) => void
+      onerror?: (event: unknown) => void
+      onend?: () => void
+
+      start() {
+        setTimeout(() => {
+          if (error) {
+            this.onerror?.({ error })
+            this.onend?.()
+          }
+          else {
+            this.onresult?.({ results: [[{ transcript: heard }]] })
+          }
+        }, 50)
+      }
+
+      stop() {
+        this.onend?.()
+      }
+
+      abort() {}
+    }
+    Object.assign(window, { SpeechRecognition: FakeRecognition, webkitSpeechRecognition: FakeRecognition })
+  }, { heard, error })
+}
+
+/** Simule l'analyse d'une phrase. Aucun test n'appelle Claude. */
+export function answerDictation(page: Page, products: Partial<DictatedProduct>[]) {
+  return page.route('**/api/households/*/dictations', route => route.fulfill({
+    json: { products: products.map(product => ({ action: 'entry', quantity: 1, weight: null, category: 'other', compartmentId: null, ...product })) },
+  }))
 }
