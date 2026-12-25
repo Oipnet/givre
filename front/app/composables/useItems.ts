@@ -1,5 +1,6 @@
 import type { Draft } from '~/lib/draft'
-import { draftChanges, toNewItem } from '~/lib/draft'
+import { draftChanges, draftOf, toNewItem } from '~/lib/draft'
+import { sameProduct } from '~/lib/scan'
 import { uuidv7 } from '~/lib/uuid'
 
 /**
@@ -29,6 +30,10 @@ export function useItems() {
   /** Change le stock d'un article. */
   const move = (itemId: string, type: NewMovement['type'], quantity: number) => save(movement(itemId, type, quantity))
 
+  /** Change le stock de plusieurs articles, tous ou aucun. */
+  const moveAll = (type: NewMovement['type'], moves: { itemId: string, quantity: number }[]) =>
+    save(...moves.map(({ itemId, quantity }) => movement(itemId, type, quantity)))
+
   /** Crée l'article et son entrée en stock. */
   const add = (draft: Draft) =>
     save({ ...now(), kind: 'item.create', item: toNewItem(draft) }, movement(draft.itemId, 'entry', draft.quantity, draft.entryId))
@@ -36,15 +41,21 @@ export function useItems() {
   /**
    * Enregistre ce qui a changé depuis `item`. Une nouvelle quantité devient une correction : la quantité comptée
    * moins le stock connu, qui a pu changer entre-temps.
+   * Un nouveau nom ou une nouvelle catégorie vaut pour les autres lots du même code-barres.
    */
   function update(draft: Draft, item: Item) {
+    const edit = (itemId: string, fields: ReturnType<typeof draftChanges>): Change[] =>
+      Object.keys(fields).length ? [{ ...now(), kind: 'item.update', itemId, fields }] : []
     const fields = draftChanges(draft, item)
+    const { name = item.name, category = item.category } = fields
+    const others = name !== item.name || category !== item.category ? sameProduct(items.value ?? [], item) : []
     const missing = draft.quantity - (items.value?.find(({ id }) => id === item.id) ?? item).balance
     return save(
-      ...(Object.keys(fields).length ? [{ ...now(), kind: 'item.update', itemId: item.id, fields } satisfies Change] : []),
+      ...edit(item.id, fields),
+      ...others.flatMap(other => edit(other.id, draftChanges({ ...draftOf(other), name, category }, other))),
       ...(draft.quantity !== item.quantity && missing ? [movement(item.id, 'correction', missing, draft.entryId)] : []),
     )
   }
 
-  return { items, load, add, move, update }
+  return { items, load, add, move, moveAll, update }
 }

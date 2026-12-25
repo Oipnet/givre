@@ -14,6 +14,7 @@ it('remplace l’adresse de l’emplacement par son identifiant', () => {
     quantity: 0,
     balance: -1,
     photoId: null,
+    barcode: null,
   } as const
 
   expect(toItem({ ...item, compartment: '/api/compartments/01a2a8e1-5c15-7045-ac0b-a2d5a4c991d8' }))

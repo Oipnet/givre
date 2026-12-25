@@ -49,6 +49,7 @@ final readonly class CreateItemProcessor implements ProcessorInterface
                 $data->bestBeforeManual,
                 $data->weight,
                 $this->currentUser->get(),
+                $data->barcode,
             ),
             // Le reste a pu être modifié depuis le premier envoi.
             static fn (Item $item): bool => $item->getHousehold()->getId()->equals($household->getId()),

@@ -5,7 +5,7 @@ import type { Change } from '../../shared/types/sync'
 
 const at = '2026-12-24T18:00:00.000Z'
 const newItem = (id: string): NewItem =>
-  ({ id, compartmentId: 'haut', name: id, category: 'other', frozenOn: '2026-12-24', bestBefore: '2027-03-24', bestBeforeManual: false, weight: null })
+  ({ id, compartmentId: 'haut', name: id, category: 'other', frozenOn: '2026-12-24', bestBefore: '2027-03-24', bestBeforeManual: false, weight: null, barcode: null })
 const item = (id: string, balance: number): Item =>
   ({ ...newItem(id), addedBy: 'Camille', quantity: Math.max(0, balance), balance, photoId: null })
 

@@ -116,6 +116,12 @@ class Item implements HouseholdOwned
         #[ORM\ManyToOne]
         #[ORM\JoinColumn(onDelete: 'SET NULL')]
         private ?User $addedBy,
+        /**
+         * Code EAN de l'emballage, choisi à la création : il relie les lots d'un même produit scanné.
+         */
+        #[ORM\Column(length: 13, nullable: true)]
+        #[Groups(['item:read'])]
+        private ?string $barcode = null,
     ) {
         $this->name = trim($name);
     }
@@ -232,6 +238,11 @@ class Item implements HouseholdOwned
     {
         $this->weight = $weight;
         $this->markEdited('weight');
+    }
+
+    public function getBarcode(): ?string
+    {
+        return $this->barcode;
     }
 
     /**

@@ -41,6 +41,7 @@ const pairs = [
   ['action-encre', 'action'],
   ['entete-encre', 'entete'],
   ['entete-encre', 'onglet'],
+  ['entete-encre', 'camera'],
   ['bientot-encre', 'bientot'],
   ['depasse-encre', 'depasse'],
   ['depasse', 'fond'],

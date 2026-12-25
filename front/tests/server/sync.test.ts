@@ -23,7 +23,7 @@ it('laisse Symfony refuser un changement inconnu', () => {
 
 it('remplace les adresses de la réponse par des identifiants', () => {
   const movement = { id: 'm1', type: 'exit', quantity: -1, occurredAt: at, author: 'Camille' } as const
-  const item = { id: 'i1', name: 'Pain', category: 'bread', frozenOn: '2026-12-24', bestBefore: '2027-03-24', bestBeforeManual: false, weight: null, addedBy: null, quantity: 1, balance: 1, photoId: null } as const
+  const item = { id: 'i1', name: 'Pain', category: 'bread', frozenOn: '2026-12-24', bestBefore: '2027-03-24', bestBeforeManual: false, weight: null, addedBy: null, quantity: 1, balance: 1, photoId: null, barcode: null } as const
   const rest = { cursor: '12', reset: false, refused: [{ id: 'c1', message: 'Non.' }], adjusted: [], freezers: [] }
 
   expect(toSyncResponse({ ...rest, items: [{ ...item, compartment: '/api/compartments/t1' }], movements: [{ ...movement, item: '/api/items/i1', device: 'd1' }] }))

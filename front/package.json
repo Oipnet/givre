@@ -27,7 +27,8 @@
     "ofetch": "^1.5.1",
     "tailwindcss": "^4.3.5",
     "vue": "^3.5.48",
-    "vue-router": "^5.7.6"
+    "vue-router": "^5.7.6",
+    "zxing-wasm": "^3.1.9"
   },
   "devDependencies": {
     "@nuxt/eslint": "^1.17.0",

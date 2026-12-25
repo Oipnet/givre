@@ -56,7 +56,7 @@ describe('toNewItem', () => {
     const { itemId, ...rest } = draft({ name: ' Steaks ', weight: '750' })
 
     expect(toNewItem({ itemId, ...rest })).toEqual({
-      id: itemId, compartmentId: 'c1', name: 'Steaks', category: 'meat', frozenOn: '2026-12-24', bestBefore: '2027-03-24', bestBeforeManual: false, weight: 750,
+      id: itemId, compartmentId: 'c1', name: 'Steaks', category: 'meat', frozenOn: '2026-12-24', bestBefore: '2027-03-24', bestBeforeManual: false, weight: 750, barcode: null,
     })
     expect(toNewItem(draft({ manualBestBefore: '2027-01-15' }))).toMatchObject({ bestBefore: '2027-01-15', bestBeforeManual: true, weight: null })
   })

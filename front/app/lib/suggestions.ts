@@ -24,6 +24,10 @@ export interface Suggestion {
   compartmentId?: string
   /** Ce qu'il reste déjà sous ce nom. */
   quantity: number
+  /** En grammes, quand un scan le donne. */
+  weight?: number | null
+  /** Le code scanné, à garder avec l'article. */
+  barcode?: string
 }
 
 const UNITS = /^(?:g|gr|kg|ml|cl|l|litres?|grammes?|kilos?)(?=\W|$)/i
@@ -51,14 +55,14 @@ function newestFirst(items: readonly Item[]): Item[] {
 }
 
 /**
- * Complète un nom. La catégorie vient du dernier article du même nom, sinon des mots du nom.
+ * Complète un nom. La catégorie vient du dernier article du même nom, sinon de `found`, sinon des mots du nom.
  * L'emplacement est celui du dernier article du même nom, sinon de la même catégorie, sinon le dernier utilisé.
  */
-export function describeProduct(name: string, { items, freezers }: Stock): Suggestion {
+export function describeProduct(name: string, { items, freezers }: Stock, found?: Category): Suggestion {
   const compartments = freezers.flatMap(freezer => freezer.compartments.map(({ id }) => id))
   const recent = newestFirst(items)
   const same = recent.filter(item => sameWords(item.name, name))
-  const category = same[0]?.category ?? guessCategory(name)
+  const category = same[0]?.category ?? found ?? guessCategory(name)
   const places = [...same, ...recent.filter(item => item.category === category && category !== 'other'), ...recent]
 
   return {

@@ -17,13 +17,15 @@ export interface Draft {
   frozenOn: string
   /** Vide tant que la date conseillée convient. */
   manualBestBefore: string
+  /** Vide pour un produit qui n'a pas été scanné. */
+  barcode: string
 }
 
 export const ITEM_NAME_MAX_LENGTH = 120
 export const MAX_QUANTITY = 99
 const MAX_WEIGHT = 100_000
 
-export function newDraft({ name, category, compartmentId = '' }: Suggestion, quantity = 1): Draft {
+export function newDraft({ name, category, compartmentId = '', weight, barcode = '' }: Suggestion, quantity = 1): Draft {
   return {
     itemId: uuidv7(),
     entryId: uuidv7(),
@@ -31,9 +33,10 @@ export function newDraft({ name, category, compartmentId = '' }: Suggestion, qua
     category,
     compartmentId,
     quantity: Math.min(Math.max(1, Math.trunc(quantity) || 1), MAX_QUANTITY),
-    weight: '',
+    weight: weight?.toString() ?? '',
     frozenOn: today(),
     manualBestBefore: '',
+    barcode,
   }
 }
 
@@ -49,6 +52,7 @@ export function draftOf(item: Item): Draft {
     weight: item.weight?.toString() ?? '',
     frozenOn: item.frozenOn,
     manualBestBefore: item.bestBeforeManual ? item.bestBefore : '',
+    barcode: item.barcode ?? '',
   }
 }
 
@@ -86,10 +90,12 @@ export function toNewItem(draft: Draft): NewItem {
     bestBefore: draftBestBefore(draft),
     bestBeforeManual: draft.manualBestBefore !== '',
     weight: draft.weight.trim() ? Number(draft.weight) : null,
+    barcode: draft.barcode || null,
   }
 }
 
 /** Ce qui a changé dans l'article, sans sa quantité. Le reste n'est pas envoyé : un autre membre a pu le modifier entre-temps. */
 export function draftChanges(draft: Draft, item: Item): Partial<NewItem> {
-  return Object.fromEntries(Object.entries(toNewItem(draft)).filter(([key, value]) => item[key as keyof NewItem] !== value))
+  // `barcode` manque aux articles gardés par une ancienne version de l'appli.
+  return Object.fromEntries(Object.entries(toNewItem(draft)).filter(([key, value]) => (item[key as keyof NewItem] ?? null) !== value))
 }
