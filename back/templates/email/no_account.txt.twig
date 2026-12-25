@@ -1,8 +1,12 @@
 Bonjour,
 
 Un lien de connexion à Givre a été demandé avec cette adresse, qui n'a pas de compte.
+{% if url %}
 Pour en créer un :
 
 {{ url|raw }}
+{% else %}
+Les comptes se créent sur invitation : demandez un lien à une personne de votre foyer.
+{% endif %}
 
 Si vous n'avez rien demandé, ignorez cet email.

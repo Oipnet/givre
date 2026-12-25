@@ -5,6 +5,7 @@ services:
       DEFAULT_URI: http://localhost
       # Playwright crée un compte par parcours, tous depuis la même adresse.
       AUTH_CLIENT_LIMIT: 1000
+      REGISTRATION_OPEN: 1
 
   # Les tests passent en HTTP : aucun certificat n'est possible pour localhost.
   front:

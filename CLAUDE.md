@@ -14,6 +14,7 @@ navigateur ──> Traefik (HTTPS, en production) ──> serveur Nuxt (service 
 - `compose.yaml` est commun ; `compose.override.yaml` s'ajoute en développement, `compose.prod.yaml` en production.
 - **En production, seul `front` est joignable**, par le réseau de Traefik ; aucun service ne publie de port. L'API est sur `api`, la base sur `donnees`, deux réseaux sans accès à Internet. Un service qui appelle l'extérieur prend aussi `sortie`. Mode d'emploi du serveur : `docs/mise-en-ligne.md`.
 - Le réseau de Traefik est partagé avec d'autres sites : `front` y joint l'API par `givre-api`, un nom qu'aucun autre projet n'utilise, et non par `app`.
+- `compose.prod.yaml` ne construit rien : la CI publie sur `ghcr.io/oipnet/` les images qu'elle vient d'essayer, à chaque commit de `main`. `compose.build.yaml` les construit sur place.
 - Le service `backup` enregistre la base chaque jour (`deploy/backup.sh`). Une donnée gardée hors de PostgreSQL ne serait pas sauvegardée.
 
 ## Commandes
@@ -196,6 +197,7 @@ Une page charge ses données par un composable (`app/composables/`). Les types �
 - Symfony donne un JWT de 15 minutes et un jeton de renouvellement de 180 jours, prolongé à chaque usage et révoqué à la déconnexion. Le serveur Nuxt les garde dans des cookies `httpOnly` et renouvelle le JWT tout seul.
 - Le jeton de renouvellement ne change pas à chaque usage : une réponse perdue déconnecterait l'appareil.
 - L'inscription et la demande de lien répondent toujours pareil, et un email part dans tous les cas : seul cet email dit si un compte existe. Garder cette règle dans tout nouveau message d'erreur.
+- **En production, l'inscription se fait sur invitation** (`REGISTRATION_OPEN`, `RegistrationPolicy`) ; elle est libre en développement et aux tests. Le refus arrive avant de chercher le compte, pour ne pas dire s'il existe. `app:account:create` crée le premier compte.
 - Une invitation dure 7 jours et sert une fois. Son jeton n'est rendu qu'à la création ; il reste après le « # » des adresses et suit la personne jusque dans l'email de connexion (`app/lib/invitation.ts`, `MagicLinkManager`).
 - Une action réservée au propriétaire du foyer porte `security: is_granted("HOUSEHOLD_OWNER", object)` (`HouseholdOwnerVoter`).
 - `server/middleware/same-origin.ts` refuse une modification demandée par un autre site.

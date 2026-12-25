@@ -4,3 +4,8 @@ export interface Account {
   email: string
   firstName: string
 }
+
+export interface RegistrationStatus {
+  /** Faux si un compte ne se crée que sur invitation. */
+  open: boolean
+}

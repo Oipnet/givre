@@ -46,6 +46,7 @@ final class HouseholdIsolationTest extends ApiTestCase
         'GET /push',
         'POST /push/subscribe',
         'POST /push/unsubscribe',
+        'GET /auth/registration-status',
         'POST /auth/registrations',
         'POST /auth/magic-links',
         'POST /auth/sessions/password',

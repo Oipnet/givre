@@ -4,8 +4,6 @@ name: givre
 
 services:
   app:
-    build:
-      context: ./back
     environment:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     depends_on:
@@ -14,8 +12,6 @@ services:
 
   # Envoie les notifications dont l'heure est venue, une fois par minute.
   reminders:
-    build:
-      context: ./back
     command: ['sh', '-c', 'while true; do php bin/console app:reminders:send; sleep 60; done']
     # Sans lui, « sh » ignorerait la demande d'arrêt.
     init: true
@@ -27,8 +23,6 @@ services:
         condition: service_healthy
 
   front:
-    build:
-      context: ./front
     environment:
       NUXT_SYMFONY_URL: http://app:8080
 
