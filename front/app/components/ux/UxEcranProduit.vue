@@ -5,9 +5,11 @@ import { shortCode } from '~/lib/labels'
 import { deadline } from '~/lib/stock'
 
 /** L'écran d'un produit dans son tiroir : une page sur téléphone, un UxVolet à côté du stock sur grand écran. */
-const { id } = defineProps<{
+const { id, etiquette } = defineProps<{
   /** Un des lots du produit. */
   id: string
+  /** Ouverte par l'étiquette de ce lot : la personne le tient en main, c'est donc lui qui sort. */
+  etiquette?: boolean
   /** Où mène le bouton « Retour ». Dans un volet, une croix le remplace. */
   retour?: string
 }>()
@@ -16,9 +18,14 @@ const { id } = defineProps<{
 const emit = defineEmits<{ fini: [] }>()
 
 const { household } = useHousehold()
+const { sync } = useSync()
 const { load, item, line, lots, single, place, photo, savePhoto, removePhoto } = useProduct(() => id)
 
-const loading = useSubmission(load)
+const loading = useSubmission(async () => {
+  await load()
+  // Un autre téléphone vient peut-être de le ranger : seul le serveur peut dire qu'il n'existe pas.
+  if (!item.value) await sync()
+})
 onMounted(() => household.value && loading.submit())
 
 const { message, undo } = useUndo()
@@ -38,13 +45,16 @@ const details = computed(() => {
   ]
 })
 
+/** Le lot de l'étiquette scannée. Déjà vide, il laisse la place au plus urgent. */
+const labelled = computed(() => etiquette ? lots.value.find(lot => lot.id === id) : undefined)
+
 /** Celui qu'on vient sans doute de ranger, donc à étiqueter. Un UUID v7 commence par l'heure de création. */
 const newest = computed(() => lots.value.toSorted((a, b) => b.id.localeCompare(a.id))[0])
 
 function takeOne() {
   if (!line.value) return
   const last = line.value.quantity === 1
-  void takeOut(line.value)
+  void takeOut(line.value, labelled.value)
   if (last) emit('fini')
 }
 </script>
@@ -65,7 +75,7 @@ function takeOne() {
     />
     <UxErreur :texte="loading.errors.value.message" />
     <UxTexte v-if="line === undefined && !loading.pending.value && !loading.errors.value.message && household">
-      Ce produit n’existe plus.
+      Ce produit n’est pas dans votre foyer.
     </UxTexte>
     <template v-if="line && item">
       <UxFiche
@@ -73,6 +83,9 @@ function takeOne() {
         :echeance="line.quantity ? deadline(line.bestBefore) : undefined"
         :details="details"
       />
+      <UxTexte v-if="labelled && lots.length > 1">
+        Vous avez scanné l’étiquette {{ shortCode(id) }} : «&nbsp;Sortir&nbsp;1&nbsp;» compte dans ce lot.
+      </UxTexte>
       <UxPile v-if="lots.length > 1">
         <UxTexte niveau="section">
           {{ lots.length }} lots, le plus urgent en premier

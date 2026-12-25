@@ -8,8 +8,8 @@ export interface ReadCode {
   format: CodeFormat
 }
 
-/** Cherche un code dans une image. */
-export type CodeReader = (image: HTMLVideoElement | ImageBitmap) => Promise<ReadCode | undefined>
+/** Cherche les codes d'une image. Un emballage porte souvent un QR code publicitaire à côté de son code-barres. */
+export type CodeReader = (image: HTMLVideoElement | ImageBitmap) => Promise<ReadCode[]>
 
 /** Absent des types de TypeScript : tous les navigateurs ne l'ont pas. */
 interface NativeDetector {
@@ -39,8 +39,8 @@ export async function createCodeReader(formats: readonly CodeFormat[]): Promise<
   return async (image) => {
     if (reader) return reader(image)
     try {
-      const [code] = await native.detect(image)
-      return code && { text: code.rawValue, format: code.format as CodeFormat }
+      const codes = await native.detect(image)
+      return codes.map(({ rawValue, format }) => ({ text: rawValue, format: format as CodeFormat }))
     }
     catch {
       // Sur Android, le lecteur vient des services Google, qui peuvent manquer.
@@ -75,14 +75,16 @@ async function createZxingReader(formats: readonly CodeFormat[]): Promise<CodeRe
 
   return async (image) => {
     const [width, height] = image instanceof HTMLVideoElement ? [image.videoWidth, image.videoHeight] : [image.width, image.height]
-    if (!width || !height) return undefined
+    if (!width || !height) return []
     const scale = Math.min(1, MAX_SIZE / Math.max(width, height))
     canvas.width = Math.round(width * scale)
     canvas.height = Math.round(height * scale)
     context.drawImage(image, 0, 0, canvas.width, canvas.height)
 
-    const [code] = await readBarcodes(context.getImageData(0, 0, canvas.width, canvas.height), { formats: [...names.keys()] as ReadInputBarcodeFormat[], maxNumberOfSymbols: 1 })
-    const format = code && names.get(code.format)
-    return format && { text: code.text, format }
+    const codes = await readBarcodes(context.getImageData(0, 0, canvas.width, canvas.height), { formats: [...names.keys()] as ReadInputBarcodeFormat[] })
+    return codes.flatMap(({ text, format: name }) => {
+      const format = names.get(name)
+      return format ? [{ text, format }] : []
+    })
   }
 }

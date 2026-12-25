@@ -1,4 +1,5 @@
 import { FetchError } from 'ofetch'
+import { keepReturnAddress, takeReturnAddress } from '~/lib/return-address'
 
 /** Vrai quand le serveur a répondu que personne n'est connecté. */
 const signedOut = ref(false)
@@ -33,6 +34,9 @@ export function useAccount() {
   async function endSession() {
     signedOut.value = true
     await store.expire()
+    const { path, fullPath } = useRouter().currentRoute.value
+    // Une page publique peut porter un jeton, et n'a pas besoin de la connexion.
+    if (!isPublicPage(path)) keepReturnAddress(localStorage, fullPath)
     await navigateTo('/connexion')
   }
 
@@ -42,6 +46,7 @@ export function useAccount() {
     signedOut.value = true
     await useNotifications().forget().catch(() => {})
     await store.clear()
+    takeReturnAddress(localStorage)
     // Rien d'un compte ne doit rester pour le suivant.
     clearNuxtState(['no-household', 'chosen-freezer', 'undo-message', 'undo-action'])
     await navigateTo('/connexion')

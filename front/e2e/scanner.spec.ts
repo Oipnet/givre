@@ -1,50 +1,12 @@
 import type { Page } from '@playwright/test'
 import type { Product } from '../shared/types/product'
 import { expect, test } from '@playwright/test'
+import { aim, drawCodes, setCamera } from './camera'
 import { countWaiting, readItems, signUpWithFreezers } from './helpers'
 
 const PEAS = '3012345678902'
 const PIZZA = '3017620422003'
 
-/** Dessine un code EAN-13, comme sur un emballage. S'exécute dans la page. */
-function drawBarcode(code: string) {
-  const L = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011']
-  const PARITY = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL']
-  const invert = (bits: string) => bits.replace(/./g, bit => bit === '0' ? '1' : '0')
-  const reverse = (bits: string) => [...bits].reverse().join('')
-  const digits = [...code].map(Number)
-  const left = digits.slice(1, 7).map((digit, index) => PARITY[digits[0]!]![index] === 'L' ? L[digit]! : reverse(invert(L[digit]!)))
-  const right = digits.slice(7).map(digit => invert(L[digit]!))
-  const bits = `101${left.join('')}01010${right.join('')}101`
-
-  const canvas = document.createElement('canvas')
-  canvas.width = 640
-  canvas.height = 480
-  const context = canvas.getContext('2d')!
-  context.fillStyle = 'white'
-  context.fillRect(0, 0, 640, 480)
-  context.fillStyle = 'black'
-  for (const [index, bit] of [...bits].entries()) if (bit === '1') context.fillRect(130 + index * 4, 140, 4, 200)
-  return canvas
-}
-
-/** Remplace la caméra par l'image d'un code, relue à chaque ouverture du scanner. Sans code, l'accès est refusé. */
-async function setCamera(page: Page) {
-  await page.addInitScript(`window.drawBarcode = ${drawBarcode.toString()}`)
-  await page.addInitScript(() => {
-    navigator.mediaDevices.getUserMedia = async () => {
-      const code = localStorage.getItem('code-visé')
-      if (!code) throw new DOMException('Refusé', 'NotAllowedError')
-      const { drawBarcode } = window as unknown as { drawBarcode: (code: string) => HTMLCanvasElement }
-      const canvas = drawBarcode(code)
-      // Une image fixe n'envoie rien dans le flux : il faut la redessiner.
-      setInterval(() => canvas.getContext('2d')!.drawImage(canvas, 0, 0), 50)
-      return canvas.captureStream()
-    }
-  })
-}
-
-const aim = (page: Page, code: string) => page.evaluate(code => localStorage.setItem('code-visé', code), code)
 const answer = (page: Page, code: string, product: Product) => page.route(`**/api/products/${code}`, route => route.fulfill({ json: product }))
 const openScanner = (page: Page) => page.getByRole('button', { name: 'Scanner un code-barres' }).click()
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -129,6 +91,13 @@ test('hors ligne, un code inconnu se range avec un nom écrit à la main, puis s
   expect(await readItems(page)).toMatchObject([{ name: 'Pizza', barcode: PIZZA }])
 })
 
+test('un QR code publicitaire à côté du code-barres ne gêne pas', async ({ page }) => {
+  await aim(page, PEAS, 'https://marque.example/jeu')
+  await answer(page, PEAS, { name: 'Petits pois', category: 'vegetables', weight: null })
+  await openScanner(page)
+  await expect(page.getByRole('heading', { name: 'Petits pois' })).toBeVisible()
+})
+
 test('un produit inconnu d’Open Food Facts ouvre la saisie', async ({ page }) => {
   await aim(page, PIZZA)
   await page.route('**/api/products/*', route => route.fulfill({ status: 404, json: {} }))
@@ -174,11 +143,8 @@ test('sans accès à la caméra, une photo du code ou le nom suffisent', async (
   await expect(page.getByRole('alert')).toContainText('Givre n’a pas accès à la caméra.')
   await expect(page.getByRole('link', { name: 'Écrire le nom' })).toBeVisible()
 
-  const photo = async (code?: string) => {
-    const url = await page.evaluate((code) => {
-      const { drawBarcode } = window as unknown as { drawBarcode: (code: string) => HTMLCanvasElement }
-      return (code ? drawBarcode(code) : document.createElement('canvas')).toDataURL()
-    }, code)
+  const photo = async (barcode?: string) => {
+    const url = await page.evaluate(drawCodes, { barcode })
     await page.getByLabel('Photo du code-barres').setInputFiles({ name: 'code.png', mimeType: 'image/png', buffer: Buffer.from(url.split(',')[1]!, 'base64') })
   }
   await photo()

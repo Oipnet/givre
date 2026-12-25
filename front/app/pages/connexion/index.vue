@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { describeUnsent } from '~/lib/local'
 import { afterLogin, readInvitation, withInvitation } from '~/lib/invitation'
+import { takeReturnAddress } from '~/lib/return-address'
 
 /** Présente si la personne vient du lien d'une invitation. */
 const invitation = readInvitation(useRoute().hash)
@@ -20,7 +21,7 @@ const { pending, errors, submit } = useSubmission(async () => {
   if (withPassword.value) {
     await $fetch('/api/auth/login', { method: 'POST', body: { email: email.value, password: password.value } })
     await signedIn()
-    await navigateTo(afterLogin(invitation), { replace: true })
+    await navigateTo(afterLogin(invitation, takeReturnAddress(localStorage)), { replace: true })
   }
   else {
     await $fetch('/api/auth/magic-link', { method: 'POST', body: { email: email.value, invitation } })

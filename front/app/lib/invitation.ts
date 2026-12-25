@@ -30,9 +30,9 @@ export function withInvitation(path: string, invitation?: string): Destination {
   return invitation ? { path, hash: `#${invitation}` } : { path }
 }
 
-/** Écran ouvert après la connexion. */
-export function afterLogin(invitation?: string): Destination {
-  return invitation ? withInvitation('/invitation', invitation) : { path: '/' }
+/** Écran ouvert après la connexion : l'invitation en cours, sinon la page demandée avant de se connecter. */
+export function afterLogin(invitation?: string, returnAddress = '/'): Destination | string {
+  return invitation ? withInvitation('/invitation', invitation) : returnAddress
 }
 
 /** Lien à envoyer à la personne invitée. */

@@ -5,11 +5,13 @@
  *
  * Si la caméra est refusée ou absente, la page dit pourquoi et propose de photographier le code.
  */
-const { formats = ['ean_13', 'ean_8', 'upc_a'], pause } = defineProps<{
+const { formats = ['ean_13', 'ean_8', 'upc_a'], accepte = () => true, pause } = defineProps<{
   titre: string
   /** Aide sous le viseur. */
   consigne?: string
   formats?: CodeFormat[]
+  /** Dit si un code est utile. La caméra continue de chercher après les autres, sans rien signaler. */
+  accepte?: (code: ReadCode) => boolean
   /** La caméra reste ouverte, sans rien lire : un code vient d'être lu. */
   pause?: boolean
 }>()
@@ -39,7 +41,7 @@ let session = 0
 async function lire(image: HTMLVideoElement | ImageBitmap) {
   lecteur ??= createCodeReader(formats)
   try {
-    return await (await lecteur)(image)
+    return (await (await lecteur)(image)).find(accepte)
   }
   catch (erreur) {
     // Pour qu'un nouvel essai le charge de nouveau.

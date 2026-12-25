@@ -2,6 +2,7 @@
 import type { LookupFailure } from '~/composables/useBarcode'
 import { categoryNames } from '~/lib/categories'
 import { ITEM_NAME_MAX_LENGTH, MAX_QUANTITY, newDraft } from '~/lib/draft'
+import { readLabelAddress } from '~/lib/labels'
 import type { ScannedProduct } from '~/lib/scan'
 import { readBarcode } from '~/lib/scan'
 import { placeName } from '~/lib/suggestions'
@@ -9,6 +10,7 @@ import { placeName } from '~/lib/suggestions'
 /**
  * Scanner un emballage, puis le ranger ou le sortir.
  * Un produit déjà scanné par le foyer se range en un appui ; un nouveau passe par la vérification (`/ajouter`).
+ * L'étiquette d'un plat maison ouvre sa fiche.
  */
 definePageMeta({ middleware: 'household' })
 
@@ -34,7 +36,15 @@ const failure = ref<LookupFailure>()
 const quantity = ref(1)
 const name = ref('')
 
+const opening = ref(false)
+const isUseful = ({ text }: ReadCode) => !!(readLabelAddress(text) ?? readBarcode(text))
+
 async function read({ text }: ReadCode) {
+  const labelled = readLabelAddress(text)
+  if (labelled) {
+    opening.value = true
+    return navigateTo(labelledProduct(labelled), { replace: true })
+  }
   const code = readBarcode(text)
   if (!code) return
   barcode.value = code
@@ -87,8 +97,10 @@ function takeOut() {
 <template>
   <UxLecteur
     titre="Scanner"
-    consigne="Visez le code-barres."
-    :pause="barcode !== ''"
+    consigne="Visez le code-barres ou l’étiquette."
+    :formats="['ean_13', 'ean_8', 'upc_a', 'qr_code']"
+    :accepte="isUseful"
+    :pause="barcode !== '' || opening"
     @lu="read"
     @fermer="navigateTo('/', { replace: true })"
   >

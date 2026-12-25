@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { afterLogin, readLoginLink, withInvitation } from '~/lib/invitation'
+import { takeReturnAddress } from '~/lib/return-address'
 
 /** Page ouverte depuis l'email. Le jeton est après le « # », que le navigateur n'envoie à aucun serveur. */
 const { token, invitation } = readLoginLink(useRoute().hash)
@@ -8,7 +9,7 @@ const { signedIn } = useAccount()
 const { pending, errors, submit } = useSubmission(async () => {
   await $fetch('/api/auth/magic-login', { method: 'POST', body: { token } })
   await signedIn()
-  await navigateTo(afterLogin(invitation), { replace: true })
+  await navigateTo(afterLogin(invitation, takeReturnAddress(localStorage)), { replace: true })
 })
 
 /**
