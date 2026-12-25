@@ -68,6 +68,16 @@ final class FreezerTest extends ApiTestCase
         self::assertJsonContains(['violations' => [['propertyPath' => 'name', 'message' => 'Donnez un nom au congélateur.']]]);
     }
 
+    public function testUnEmplacementQuiNEstPasUnTexteEstRefuse(): void
+    {
+        $this->client->request('POST', '/api/households', ['json' => [
+            'name' => 'Maison',
+            'freezers' => [['name' => 'Cuisine', 'compartments' => [5]]],
+        ]]);
+
+        self::assertResponseStatusCodeSame(422);
+    }
+
     public function testUnNouvelEmplacementSePlaceALaFin(): void
     {
         $household = $this->createHousehold(self::TWO_FREEZERS);

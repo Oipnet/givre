@@ -1,6 +1,6 @@
 import { createFetchError } from 'ofetch'
 import { describe, expect, it } from 'vitest'
-import { toHttpError } from '../../server/utils/symfony'
+import { toHttpError, toJson } from '../../server/utils/symfony'
 
 function symfonyError(status: number, data: unknown) {
   return createFetchError({
@@ -29,5 +29,17 @@ describe('toHttpError', () => {
       status: 503,
       message: 'Le service est momentanément indisponible.',
     })
+  })
+})
+
+describe('toJson', () => {
+  it('remplace une moitié d’emoji, que PHP ne sait pas lire', () => {
+    const body = { changes: [{ item: { name: 'Glace 🍦'.slice(0, -1), weight: null } }] }
+
+    expect(JSON.parse(toJson(body))).toEqual({ changes: [{ item: { name: 'Glace \uFFFD', weight: null } }] })
+  })
+
+  it('laisse un emoji entier', () => {
+    expect(toJson({ name: 'Glace 🍦' })).toBe('{"name":"Glace 🍦"}')
   })
 })

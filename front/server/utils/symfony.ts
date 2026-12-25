@@ -53,16 +53,25 @@ function send<T>(event: H3Event, path: string, options: SymfonyOptions, accessTo
 
   return ofetch<T>(path, {
     ...options,
+    body: options.body && toJson(options.body),
     baseURL: symfonyUrl,
     headers: {
       accept: 'application/json',
-      ...(options.method === 'PATCH' && { 'content-type': 'application/merge-patch+json' }),
+      ...(options.body && { 'content-type': options.method === 'PATCH' ? 'application/merge-patch+json' : 'application/json' }),
       ...(accessToken && { authorization: `Bearer ${accessToken}` }),
       ...(clientIp && { 'x-forwarded-for': clientIp }),
       ...options.headers,
     },
     retry: 0,
   })
+}
+
+/**
+ * Un nom coupé au milieu d'un emoji laisse une moitié de caractère, que PHP refuse de lire :
+ * toute la file de l'appareil serait alors refusée, à chaque essai.
+ */
+export function toJson(body: Record<string, unknown>): string {
+  return JSON.stringify(body, (_, value: unknown) => typeof value === 'string' ? value.toWellFormed() : value)
 }
 
 async function renew(event: H3Event, refreshToken: string): Promise<string> {

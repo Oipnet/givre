@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use App\Validator\PlausibleDate;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\Types\UuidType;
@@ -59,6 +60,7 @@ class ShoppingLine implements HouseholdOwned
      * Heure où la personne a retiré de la liste un produit sous son minimum. Il y revient au mouvement suivant.
      */
     #[ORM\Column(type: Types::DATETIMETZ_IMMUTABLE, nullable: true)]
+    #[PlausibleDate]
     #[Groups(['shopping:read', 'shopping:write'])]
     private ?\DateTimeImmutable $dismissedAt = null;
 

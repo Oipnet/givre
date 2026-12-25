@@ -6,6 +6,7 @@ namespace App\ApiResource;
 
 use App\Entity\Category;
 use App\Entity\Compartment;
+use App\Validator\PlausibleDate;
 use Symfony\Component\Serializer\Attribute\Context;
 use Symfony\Component\Serializer\Normalizer\DateTimeNormalizer;
 use Symfony\Component\Uid\Uuid;
@@ -28,9 +29,11 @@ final readonly class NewItem
         #[Assert\NotNull(message: 'Choisissez une catégorie.')]
         public ?Category $category = null,
         #[Assert\NotNull(message: 'Indiquez la date de congélation.')]
+        #[PlausibleDate]
         #[Context([DateTimeNormalizer::FORMAT_KEY => 'Y-m-d'])]
         public ?\DateTimeImmutable $frozenOn = null,
         #[Assert\NotNull(message: 'Indiquez la date limite.')]
+        #[PlausibleDate]
         #[Context([DateTimeNormalizer::FORMAT_KEY => 'Y-m-d'])]
         public ?\DateTimeImmutable $bestBefore = null,
         public bool $bestBeforeManual = false,

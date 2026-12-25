@@ -14,6 +14,10 @@
 		X-Frame-Options DENY
 		Referrer-Policy strict-origin-when-cross-origin
 	}
+	# Le serveur Nuxt lit une demande en entier avant de la vérifier. La plus grosse attendue est une photo, de 2 Mo.
+	request_body {
+		max_size 5MB
+	}
 	reverse_proxy {$FRONT_UPSTREAM:front:3000}
 }
 

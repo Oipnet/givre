@@ -174,6 +174,7 @@ final class MealIdeasTest extends ApiTestCase
         yield 'produit épuisé' => [['products' => [['quantity' => 0] + self::STOCK[0]]]];
         yield 'trop de produits' => [['products' => array_fill(0, 201, self::STOCK[0])]];
         yield 'personne à table' => [['people' => 0]];
+        yield 'repas à éviter sans nom' => [['avoid' => [5]]];
         yield 'trop de repas à éviter' => [['avoid' => array_fill(0, 31, 'Soupe')]];
     }
 
