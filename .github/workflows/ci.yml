@@ -144,15 +144,17 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: images
-      - run: docker load --input images.tar.gz
-      - run: echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-        env:
-          TOKEN: ${{ github.token }}
-      # « latest » en dernier : le serveur ne la voit que si tout le reste est publié.
+      # Skopeo, et non « docker push » : Docker emprunte des couches à d'autres images de ghcr.io, qui refuse alors la nôtre.
       - run: |
+          gunzip images.tar.gz
+          echo "$TOKEN" | skopeo login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          # « latest » en dernier : le serveur ne la voit que si tout le reste est publié.
           for tag in "$GITHUB_SHA" latest; do
-            for image in givre-app givre-front; do
-              [ "$tag" = latest ] || docker tag "ghcr.io/oipnet/$image:latest" "ghcr.io/oipnet/$image:$tag"
-              docker push "ghcr.io/oipnet/$image:$tag"
+            for image in ghcr.io/oipnet/givre-app ghcr.io/oipnet/givre-front; do
+              # GitHub peut refuser le tout premier envoi d'une image, puis accepter le suivant.
+              skopeo copy --retry-times 3 "docker-archive:images.tar:$image:latest" "docker://$image:$tag" \
+                || { sleep 10; skopeo copy "docker-archive:images.tar:$image:latest" "docker://$image:$tag"; }
             done
           done
+        env:
+          TOKEN: ${{ github.token }}

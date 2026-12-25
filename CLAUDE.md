@@ -152,7 +152,8 @@ Une page charge ses données par un composable (`app/composables/`). Les types �
 - Le service worker n'existe pas avec `nuxt dev`, et demande HTTPS, sauf sur `localhost`. Pour l'essayer, voir « Essayer l'appli installée » dans le README.
 - Sur iPhone, l'appli installée ne partage pas les cookies de Safari, où s'ouvrent les liens des emails. `/connexion/lien` propose donc d'y copier le lien, à coller dans l'appli (`UxLienEnvoye`). `isIphoneApp()` et `isIphoneBrowser()` (`app/utils/device.ts`) font la différence.
 - Le service worker s'écrit dans `front/service-worker/sw.ts`.
-- Les PNG de `public/icones/` sont des rendus de `givre.svg` : les refaire si le dessin change.
+- Les PNG `givre-…` de `public/icones/` sont des rendus de `givre.svg`, et les `raccourci-…` des icônes de `UxIcone`, en blanc sur le bleu de l'appli : les refaire si le dessin change.
+- `shortcuts` du manifeste donne les raccourcis d'un appui long sur l'icône. Android montre les trois premiers, l'iPhone aucun.
 
 ## Notifications
 

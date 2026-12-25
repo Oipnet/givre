@@ -22,8 +22,21 @@ test('l’appli décrit son installation, et ses icônes existent', async ({ pag
   const manifest = await (await request.get(href!)).json()
 
   expect(manifest).toMatchObject({ name: 'Givre', display: 'standalone', start_url: '/' })
-  const icons = [...manifest.icons.map(({ src }: { src: string }) => src), await page.locator('link[rel=apple-touch-icon]').getAttribute('href')]
+  const images = [manifest, ...manifest.shortcuts].flatMap(({ icons }: { icons: { src: string }[] }) => icons.map(({ src }) => src))
+  const icons = [...images, await page.locator('link[rel=apple-touch-icon]').getAttribute('href')]
   for (const icon of icons) expect((await request.get(icon)).headers()['content-type'], icon).toBe('image/png')
+})
+
+test('un raccourci de l’icône ouvre son écran, d’où l’on revient à l’accueil', async ({ page, request }) => {
+  await openWith(page, [])
+  const { shortcuts } = await (await request.get('/manifest.webmanifest')).json()
+  expect(shortcuts.map(({ name }: { name: string }) => name)).toEqual(['Scanner', 'Dicter', 'Liste de courses'])
+
+  for (const { url } of shortcuts) {
+    await page.goto(url)
+    await page.getByRole('link', { name: /^(Retour|Fermer)/ }).or(page.getByRole('button', { name: /^(Retour|Fermer)/ })).first().click()
+    await expect(page, url).toHaveURL('/')
+  }
 })
 
 test('l’appli s’ouvre sans réseau après une première visite', async ({ page, context }) => {
