@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { countChanges, describeConnection, LocalStore } from '../../app/lib/local'
+import { countChanges, describeConnection, describeUnsent, LocalStore } from '../../app/lib/local'
 import { createSynchronizer } from '../../app/lib/sync'
 import type { Item, NewItem } from '../../shared/types/item'
 import type { Change, SyncRequest, SyncResponse } from '../../shared/types/sync'
@@ -142,7 +142,7 @@ describe('LocalStore', () => {
       return answer({ cursor: 'c2', items: [item('Steaks', 3)] })
     })()
 
-    expect(store.data).toEqual({ queue: [], notices: [] })
+    expect(store.data).toEqual({ queue: [], notices: [], sentences: [] })
     await store.signIn(camille)
     await store.setHousehold(home)
     expect(store.data.items).toBeUndefined()
@@ -202,5 +202,51 @@ describe('describeConnection', () => {
 
   it('compte un produit rangé comme une seule modification', () => {
     expect(countChanges([...creation('a', 'Soupe'), exit('b')])).toBe(2)
+  })
+})
+
+describe('phrases dictées', () => {
+  it('survivent à la fermeture de l’appli, la plus ancienne en premier', async () => {
+    const store = await openWithSteaks()
+    await store.keepSentence('2', 'une pizza')
+    await store.keepSentence('1', 'trois steaks')
+
+    expect((await open()).data.sentences).toEqual([{ id: '1', text: 'trois steaks' }, { id: '2', text: 'une pizza' }])
+  })
+
+  it('oublient une analyse faite avant une correction', async () => {
+    const store = await openWithSteaks()
+    await store.keepSentence('1', 'trois steaks')
+    const [before] = store.data.sentences
+    await store.keepSentence('1', 'deux steaks')
+    await store.answerSentence(before!, { failed: true })
+    expect(store.data.sentences).toEqual([{ id: '1', text: 'deux steaks' }])
+
+    await store.answerSentence(store.data.sentences[0]!, { products: [] })
+    expect(store.data.sentences).toEqual([{ id: '1', text: 'deux steaks', products: [] }])
+  })
+
+  it('se retirent et se remettent', async () => {
+    const store = await openWithSteaks()
+    await store.keepSentence('1', 'trois steaks')
+    const [sentence] = store.data.sentences
+    await store.removeSentence('1')
+    expect(store.data.sentences).toEqual([])
+    await store.restoreSentence(sentence!)
+    expect(store.data.sentences).toEqual([sentence])
+  })
+
+  it('s’effacent en quittant le foyer, avec un avis', async () => {
+    const store = await openWithSteaks()
+    await store.keepSentence('1', 'trois steaks')
+    await store.setHousehold(undefined)
+    expect(store.data.sentences).toEqual([])
+    expect(store.data.notices[0]?.message).toBe('Vous n’êtes plus dans le foyer « La maison » : 1 phrase dictée n’a pas été envoyée.')
+  })
+})
+
+describe('describeUnsent', () => {
+  it.each([[0, 0, ''], [1, 0, '1 modification'], [0, 2, '2 phrases dictées'], [2, 1, '2 modifications et 1 phrase dictée']])('%i et %i', (changes, sentences, text) => {
+    expect(describeUnsent(changes, sentences)).toBe(text)
   })
 })
