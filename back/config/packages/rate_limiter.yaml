@@ -12,3 +12,5 @@ rate_limiter:
         dictation: { policy: sliding_window, limit: 60, interval: '1 hour' }
         # Par personne : idées de repas demandées à Claude, par App\State\FindMealIdeasProcessor.
         meal_ideas: { policy: sliding_window, limit: 30, interval: '1 hour' }
+        # Par personne : photos lues par Claude, par App\State\ReadPhotoProcessor.
+        photo: { policy: sliding_window, limit: 30, interval: '1 hour' }

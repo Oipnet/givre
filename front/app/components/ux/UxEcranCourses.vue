@@ -97,30 +97,10 @@ const problem = computed(() => saving.errors.value.message
     >
       Durées conseillées, pas une règle sanitaire.
     </UxTexte>
-    <section
-      v-if="others.length"
-      class="flex flex-col gap-1 pl-3.5"
-    >
-      <h2 class="font-semibold text-discret">
-        Pas au congélateur
-      </h2>
-      <div
-        v-for="row in others"
-        :key="row.key"
-        class="flex min-h-16 flex-wrap items-center justify-end gap-2"
-      >
-        <span class="min-w-28 flex-1 text-lg font-semibold wrap-break-word">{{ row.name }}</span>
-        <button
-          type="button"
-          :aria-label="`Congeler aussi ${row.name}`"
-          class="min-h-14 rounded-2xl bg-tiroir px-4 font-semibold text-touche-encre"
-          :class="[UX_APPUI, UX_FOCUS]"
-          @click="freeze(row)"
-        >
-          Congeler aussi
-        </button>
-      </div>
-    </section>
+    <UxHorsCongelateur
+      :noms="others.map(({ name }) => name)"
+      @congeler="freeze(others[$event]!)"
+    />
     <template #pied>
       <UxPile espace="serre">
         <UxErreur :texte="problem" />

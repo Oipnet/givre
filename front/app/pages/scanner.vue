@@ -10,7 +10,7 @@ import { placeName } from '~/lib/suggestions'
 /**
  * Scanner un emballage, puis le ranger ou le sortir.
  * Un produit déjà scanné par le foyer se range en un appui ; un nouveau passe par la vérification (`/ajouter`).
- * L'étiquette d'un plat maison ouvre sa fiche.
+ * L'étiquette d'un plat maison ouvre sa fiche. L'onglet « Photo » ajoute plusieurs produits d'un coup (`/photo`).
  */
 definePageMeta({ middleware: 'household' })
 
@@ -104,6 +104,9 @@ const leaving = useSubmission(async () => {
     @lu="read"
     @fermer="navigateTo('/', { replace: true })"
   >
+    <template #modes>
+      <UxModesCamera actif="code" />
+    </template>
     <template v-if="product">
       <UxCarte
         :titre="product.name"

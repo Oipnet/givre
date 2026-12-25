@@ -25,7 +25,7 @@ use App\State\SaveItemPhotoProcessor;
         new Get(provider: ItemPhotoProvider::class),
         new Post(
             status: 204,
-            input: NewItemPhoto::class,
+            input: NewPhoto::class,
             output: false,
             provider: ParentProvider::class,
             processor: SaveItemPhotoProcessor::class,

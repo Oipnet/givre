@@ -3,6 +3,8 @@
  * La caméra en plein écran, qui cherche un code. Elle remplace UxEcran.
  * L'emplacement par défaut est une feuille en bas, sous le pouce : ce qui a été lu, ou une autre façon de faire.
  *
+ * `modes` reçoit un UxModesCamera, à la place du titre.
+ *
  * Si la caméra est refusée ou absente, la page dit pourquoi et propose de photographier le code.
  */
 const { formats = ['ean_13', 'ean_8', 'upc_a'], accepte = () => true, pause } = defineProps<{
@@ -21,23 +23,11 @@ const emit = defineEmits<{ lu: [code: ReadCode], fermer: [] }>()
 /** Entre deux lectures, le téléphone garde du temps pour l'affichage. */
 const INTERVALLE = 120
 
-const PANNES = {
-  refusee: 'Givre n’a pas accès à la caméra. Autorisez-la pour ce site dans les réglages du navigateur, puis réessayez.',
-  adresse: 'La caméra en direct ne marche qu’à une adresse sécurisée, en https.',
-  absente: 'La caméra ne s’ouvre pas. Une autre appli l’utilise peut-être.',
-  lecteur: 'Le lecteur de codes ne s’est pas chargé. Vérifiez le réseau, puis réessayez.',
-} as const
-
 const video = useTemplateRef('video')
 const champ = useTemplateRef('champ')
-const panne = ref<keyof typeof PANNES>()
 const illisible = ref(false)
 
 let lecteur: Promise<CodeReader> | undefined
-let flux: MediaStream | undefined
-/** Change à chaque ouverture ou fermeture : une boucle ou une demande plus ancienne s'arrête. */
-let session = 0
-
 async function lire(image: HTMLVideoElement | ImageBitmap) {
   lecteur ??= createCodeReader(formats)
   try {
@@ -50,49 +40,16 @@ async function lire(image: HTMLVideoElement | ImageBitmap) {
   }
 }
 
-async function ouvrir() {
-  fermer()
-  const courante = session
-  panne.value = undefined
-  if (!navigator.mediaDevices) {
-    panne.value = window.isSecureContext ? 'absente' : 'adresse'
-    return
-  }
-  try {
-    const nouveau = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } },
-    })
-    if (courante !== session) return nouveau.getTracks().forEach(piste => piste.stop())
-    flux = nouveau
-    video.value!.srcObject = nouveau
-    await video.value!.play()
-    await chercher(courante)
-  }
-  catch (erreur) {
-    if (courante !== session) return
-    fermer()
-    // Une panne de caméra est toujours une DOMException.
-    if (!(erreur instanceof DOMException)) panne.value = 'lecteur'
-    else panne.value = erreur.name === 'NotAllowedError' ? 'refusee' : 'absente'
-  }
-}
-
-function fermer() {
-  session++
-  flux?.getTracks().forEach(piste => piste.stop())
-  flux = undefined
-}
-
-async function chercher(courante: number) {
-  while (courante === session) {
+const { failure: panne, open: ouvrir } = useCamera(video, { width: 1920, height: 1080 }, async (ouverte) => {
+  while (ouverte()) {
     if (!pause) {
       const code = await lire(video.value!)
       // La feuille a pu s'ouvrir, ou la page se fermer, pendant la lecture.
-      if (code && courante === session && !pause) signaler(code)
+      if (code && ouverte() && !pause) signaler(code)
     }
     await new Promise(suite => setTimeout(suite, INTERVALLE))
   }
-}
+})
 
 function signaler(code: ReadCode) {
   illisible.value = false
@@ -116,21 +73,6 @@ async function lirePhoto() {
   }
   illisible.value = true
 }
-
-/** Un téléphone coupe la caméra d'une appli cachée, et l'image reste figée au retour. */
-function suivreAffichage() {
-  if (document.hidden) fermer()
-  else if (!flux) void ouvrir()
-}
-
-onMounted(() => {
-  document.addEventListener('visibilitychange', suivreAffichage)
-  void ouvrir()
-})
-onBeforeUnmount(() => {
-  document.removeEventListener('visibilitychange', suivreAffichage)
-  fermer()
-})
 </script>
 
 <template>
@@ -143,10 +85,17 @@ onBeforeUnmount(() => {
       aria-hidden="true"
       class="absolute inset-0 size-full object-cover"
     />
-    <header class="relative flex items-center gap-2 bg-camera/70 pt-[max(0.75rem,env(safe-area-inset-top))] pr-3 pb-3 pl-5">
-      <h1 class="flex-1 text-xl font-semibold">
+    <header
+      class="relative flex items-center gap-2 bg-camera/70 pt-[max(0.75rem,env(safe-area-inset-top))] pr-3 pb-3"
+      :class="$slots.modes ? 'pl-3' : 'pl-5'"
+    >
+      <h1
+        class="text-xl font-semibold"
+        :class="$slots.modes ? 'sr-only' : 'flex-1'"
+      >
         {{ titre }}
       </h1>
+      <slot name="modes" />
       <UxBoutonIcone
         icone="fermer"
         libelle="Fermer la caméra"
@@ -163,7 +112,7 @@ onBeforeUnmount(() => {
         role="alert"
         class="text-lg font-medium"
       >
-        {{ PANNES[panne] }}
+        {{ CAMERA_FAILURES[panne] }}
       </p>
       <input
         ref="champ"

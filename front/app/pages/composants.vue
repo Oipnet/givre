@@ -38,6 +38,20 @@ const sortis = ref(2)
 const personnes = ref(2)
 const envie = ref('any')
 const lotSteaks: Item = { id: 'steaks', compartmentId: 'haut', name: 'Steaks hachés', category: 'meat', frozenOn: '2026-10-03', bestBefore: '2027-01-03', bestBeforeManual: false, weight: null, addedBy: null, quantity: 4, balance: 4, photoId: null, barcode: null }
+const vu = ref(newDraft({ name: 'Pavés de saumon', category: 'fish', compartmentId: 'haut', quantity: 0 }, 2))
+const inconnu = ref({ ...newDraft({ name: '', category: 'other', compartmentId: 'haut', quantity: 0 }) })
+const saumon: SeenProduct = { name: 'Pavés de saumon', description: 'Barquette', quantity: 2, weight: null, category: 'fish', freezable: true }
+const place = ref('')
+const image = shallowRef<ArrayBuffer>()
+onMounted(() => {
+  const canvas = document.createElement('canvas')
+  const context = canvas.getContext('2d')!
+  context.fillStyle = '#9AD4FF'
+  context.fillRect(0, 0, canvas.width, canvas.height)
+  canvas.toBlob(async (blob) => {
+    image.value = await blob?.arrayBuffer()
+  }, 'image/jpeg')
+})
 const aRanger = ref(newDraft({ name: 'Petits pois', category: 'vegetables', compartmentId: 'haut', quantity: 0 }))
 const deplie = ref(false)
 const jours = [
@@ -334,9 +348,63 @@ const panier = ref(false)
       :erreurs="{}"
     />
     <UxSelonEcran sur="ordinateur">
-      <UxVolet libelle="Exemple de dictée">
-        <UxEcoute :phrase="phrase" />
-      </UxVolet>
+      <UxPile>
+        <UxVolet libelle="Exemple de dictée">
+          <UxEcoute :phrase="phrase" />
+        </UxVolet>
+      </UxPile>
+    </UxSelonEcran>
+
+    <UxTexte niveau="section">
+      Ajout par photo
+    </UxTexte>
+    <UxMenu
+      v-model="place"
+      libelle="Où ranger&nbsp;?"
+      :options="[{ valeur: '', libelle: 'Chacun à sa place' }, { valeur: 'haut', libelle: 'Garage, Tiroir 1 (haut)' }]"
+    />
+    <UxProduitVu
+      v-model="inconnu"
+      description="Sachet blanc, sans étiquette"
+      inconnu
+      :deja-la="0"
+      :congelateurs="congelateursArticle"
+      :erreurs="{}"
+      @nommer="inconnu = { ...inconnu, name: $event }"
+    />
+    <UxProduitVu
+      v-model="vu"
+      description="Barquette"
+      :deja-la="4"
+      :congelateurs="congelateursArticle"
+      :erreurs="{}"
+    />
+    <UxHorsCongelateur :noms="['Lait']" />
+    <template v-if="image">
+      <UxPhotoEnAttente :photo="{ id: 'attente', image }" />
+      <UxPhotoEnAttente :photo="{ id: 'prete', image, products: [saumon] }" />
+    </template>
+    <UxEntetePhoto
+      titre="C’est bien ça&nbsp;?"
+      sous-titre="1 produit à préciser"
+      :source="photo"
+    />
+    <UxSelonEcran sur="ordinateur">
+      <UxPile>
+        <UxVolet libelle="Exemple de dépôt">
+          <UxEcran>
+            <template #entete>
+              <UxEntete titre="Ajouter par photo" />
+            </template>
+            <UxDepotPhoto />
+          </UxEcran>
+        </UxVolet>
+      </UxPile>
+      <UxPile>
+        <UxVolet libelle="Exemple de lecture">
+          <UxLecturePhoto :source="photo" />
+        </UxVolet>
+      </UxPile>
     </UxSelonEcran>
 
     <UxTexte niveau="section">
@@ -461,14 +529,16 @@ const panier = ref(false)
       :options="[{ valeur: 'any', libelle: 'Peu importe' }, { valeur: 'quick', libelle: 'Rapide' }]"
     />
     <UxSelonEcran sur="ordinateur">
-      <UxVolet libelle="Exemple d’attente">
-        <UxAttente
-          titre="Je cherche des idées avec"
-          :produits="[{ nom: 'Soupe de potiron', echeance: { etat: 'depasse', texte: 'Dépassé de 4 j' } }]"
-          suite="et le reste du congélateur."
-          note="Quelques secondes suffisent."
-        />
-      </UxVolet>
+      <UxPile>
+        <UxVolet libelle="Exemple d’attente">
+          <UxAttente
+            titre="Je cherche des idées avec"
+            :produits="[{ nom: 'Soupe de potiron', echeance: { etat: 'depasse', texte: 'Dépassé de 4 j' } }]"
+            suite="et le reste du congélateur."
+            note="Quelques secondes suffisent."
+          />
+        </UxVolet>
+      </UxPile>
     </UxSelonEcran>
 
     <UxTexte niveau="section">
@@ -609,17 +679,19 @@ const panier = ref(false)
       </UxCongelateur>
     </UxColonnes>
     <UxSelonEcran sur="ordinateur">
-      <UxVolet libelle="Volet d’exemple">
-        <UxEcran>
-          <template #entete>
-            <UxEntete
-              titre="Lasagnes"
-              sous-titre="Cuisine, Tiroir 3 (bas)"
-            />
-          </template>
-          <UxTexte>À droite du stock, sur grand écran.</UxTexte>
-        </UxEcran>
-      </UxVolet>
+      <UxPile>
+        <UxVolet libelle="Volet d’exemple">
+          <UxEcran>
+            <template #entete>
+              <UxEntete
+                titre="Lasagnes"
+                sous-titre="Cuisine, Tiroir 3 (bas)"
+              />
+            </template>
+            <UxTexte>À droite du stock, sur grand écran.</UxTexte>
+          </UxEcran>
+        </UxVolet>
+      </UxPile>
     </UxSelonEcran>
     <UxDessinCongelateur />
 

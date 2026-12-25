@@ -4,7 +4,7 @@ import type { Freezer } from '../shared/types/household'
 import type { Item } from '../shared/types/item'
 import { replay, replayShopping } from '../app/lib/replay'
 import type { Change } from '../shared/types/sync'
-import { answerDictation, answerMeals, answerSync, fakeSpeech } from './helpers'
+import { answerDictation, answerMeals, answerPhotos, answerSync, fakeSpeech } from './helpers'
 
 // Seule la mise en page est vérifiée ici : les réponses du serveur sont simulées.
 const freezers: Freezer[] = [
@@ -197,6 +197,31 @@ test('la dictée s’ouvre dans le volet, à côté du stock', async ({ page }) 
   await expect(page).toHaveURL('/')
   await expect(sheet).toBeHidden()
   await expect(page.getByText('1 produit rangé, 1 sorti')).toBeVisible()
+})
+
+test('une photo se dépose dans le volet, puis ses produits se vérifient à côté du stock', async ({ page }) => {
+  await answerPhotos(page, [{ name: 'Pavés de saumon', category: 'fish', quantity: 2 }])
+  await signIn(page)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Ajouter par photo' }).click()
+
+  const sheet = page.getByRole('complementary', { name: 'Ajout par photo' })
+  await expectSideBySide(page.getByRole('heading', { name: 'Garage' }), sheet)
+  const image = await page.evaluateHandle(async () => {
+    const canvas = document.createElement('canvas')
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve))
+    const transfer = new DataTransfer()
+    transfer.items.add(new File([blob!], 'courses.png', { type: 'image/png' }))
+    return transfer
+  })
+  await sheet.getByText('Déposez une photo ici').dispatchEvent('drop', { dataTransfer: image })
+
+  await expect(sheet.getByRole('heading', { name: 'Pavés de saumon' })).toBeVisible()
+  await expect(sheet).toContainText('Il y en a déjà 4.')
+  await sheet.getByRole('button', { name: 'Ranger 2 produits' }).click()
+  await expect(page).toHaveURL('/')
+  await expect(sheet).toBeHidden()
+  await expect(page.getByText('2 produits rangés, photo effacée')).toBeVisible()
 })
 
 test('les idées de repas s’ouvrent dans le volet, et leurs produits se voient dans le stock', async ({ page }) => {

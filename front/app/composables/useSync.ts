@@ -41,8 +41,9 @@ export function useSync() {
       clearTimeout(retryTimer)
       retryTimer = undefined
       retryDelay = FIRST_RETRY
-      // Le réseau est là : les phrases dictées sans lui peuvent être analysées.
+      // Le réseau est là : les phrases dictées et les photos prises sans lui peuvent être lues.
       void useDictation().readKept()
+      void usePhotos().readKept()
     }
     catch (error) {
       await handle(error, id)

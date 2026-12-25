@@ -7,6 +7,8 @@ const { entete, protegee } = defineProps<{
   scan?: boolean
   /** Affiche le bouton « Dicter ». */
   dictee?: boolean
+  /** Affiche le bouton « Ajouter par photo ». Sur téléphone, on y arrive par le scanner. */
+  photo?: boolean
   /**
    * Vrai si l'écran s'ouvre après une action, avec « Annuler ». Son bouton était au même endroit : au début, un deuxième
    * appui rapide ouvrirait la recherche, qui retire ce message.
@@ -26,7 +28,7 @@ if (protegee) {
 const texte = defineModel<string>({ default: '' })
 
 /** `ecrire` : le champ est touché ou rempli. `valider` : touche Entrée. */
-const emit = defineEmits<{ scanner: [], ecrire: [], valider: [], dicter: [] }>()
+const emit = defineEmits<{ scanner: [], ecrire: [], valider: [], dicter: [], photographier: [] }>()
 
 const champ = useTemplateRef<HTMLInputElement>('champ')
 
@@ -87,6 +89,14 @@ if (entete) {
       :variante="entete ? 'touche' : 'action'"
       :taille="entete ? 'grande' : 'geante'"
       @click="emit('dicter')"
+    />
+    <UxBoutonIcone
+      v-if="photo"
+      icone="photo"
+      libelle="Ajouter par photo"
+      variante="touche"
+      taille="grande"
+      @click="emit('photographier')"
     />
   </div>
 </template>

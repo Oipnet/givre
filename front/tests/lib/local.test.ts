@@ -143,7 +143,7 @@ describe('LocalStore', () => {
       return answer({ cursor: 'c2', items: [item('Steaks', 3)] })
     })()
 
-    expect(store.data).toEqual({ queue: [], notices: [], sentences: [] })
+    expect(store.data).toEqual({ queue: [], notices: [], sentences: [], photos: [] })
     await store.signIn(camille)
     await store.setHousehold(home)
     expect(store.data.items).toBeUndefined()
@@ -276,9 +276,46 @@ describe('phrases dictées', () => {
   })
 })
 
+describe('photos', () => {
+  const image = new Uint8Array([255, 216, 255]).buffer
+  const peas = { name: 'Petits pois', description: 'Sachet', quantity: 1, weight: null, category: 'vegetables' as const, freezable: true }
+
+  it('survivent à la fermeture de l’appli, avec les produits reconnus', async () => {
+    const store = await openWithSteaks()
+    await store.keepPhoto({ id: '2', image })
+    await store.keepPhoto({ id: '1', image })
+    await store.answerPhoto('1', [peas])
+
+    expect((await open()).data.photos).toEqual([{ id: '1', image, products: [peas] }, { id: '2', image }])
+  })
+
+  it('ne reviennent pas si elles sont lues après avoir été retirées', async () => {
+    const store = await openWithSteaks()
+    await store.keepPhoto({ id: '1', image })
+    await store.removePhoto('1')
+    await store.answerPhoto('1', [peas])
+    expect(store.data.photos).toEqual([])
+  })
+
+  it('s’effacent en quittant le foyer, avec un avis', async () => {
+    const store = await openWithSteaks()
+    await store.keepPhoto({ id: '1', image })
+    await store.setHousehold(undefined)
+    expect(store.data.photos).toEqual([])
+    expect(store.data.notices[0]?.message).toBe('Vous n’êtes plus dans le foyer « La maison » : 1 photo n’a pas été envoyée.')
+  })
+})
+
 describe('describeUnsent', () => {
-  it.each([[0, 0, ''], [1, 0, '1 modification'], [0, 2, '2 phrases dictées'], [2, 1, '2 modifications et 1 phrase dictée']])('%i et %i', (changes, sentences, text) => {
-    expect(describeUnsent(changes, sentences)).toBe(text)
+  it.each([
+    [0, 0, 0, ''],
+    [1, 0, 0, '1 modification'],
+    [0, 2, 0, '2 phrases dictées'],
+    [0, 0, 1, '1 photo'],
+    [2, 1, 0, '2 modifications et 1 phrase dictée'],
+    [2, 1, 3, '2 modifications, 1 phrase dictée et 3 photos'],
+  ])('%i, %i et %i', (changes, sentences, photos, text) => {
+    expect(describeUnsent(changes, sentences, photos)).toBe(text)
   })
 })
 

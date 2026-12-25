@@ -1,7 +1,7 @@
 import type { LocalData } from '~/lib/local'
 import { LocalStore } from '~/lib/local'
 
-const data = shallowRef<LocalData>({ queue: [], notices: [], sentences: [] })
+const data = shallowRef<LocalData>({ queue: [], notices: [], sentences: [], photos: [] })
 const store = new LocalStore((shown) => {
   data.value = shown
 })
