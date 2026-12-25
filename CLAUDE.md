@@ -88,6 +88,7 @@ Sur grand écran, l'accueil ouvre la fiche (`/?produit=…`) et le rangement (`/
 ### Semaine
 
 - `/verification` demande si cinq produits sont toujours là, `/resume` montre la semaine. Les notifications ouvrent ces adresses : ne pas les changer.
+- `CheckContent` et `SummaryContent` (`back/src/Notification/`) annoncent ces pages. `CheckContent` reprend le nombre et la durée de `check.ts` : les changer ensemble.
 - `app/lib/check.ts` choisit les produits : ceux que personne n'a touchés ni vérifiés depuis le plus longtemps. Les cinq valent pour tout le foyer, sur six jours glissants. `useCheck()` pose les questions.
 - Une réponse écrit `checkedAt` sur chaque lot de la ligne, avec une correction si le compte est faux (`check()` de `useItems()`). « Revenir au précédent » défait les deux par des changements inverses.
 - `movedAt` est l'heure du dernier mouvement, calculée par `StockReader`. Comme `checkedAt`, il peut manquer sur un appareil qui garde d'anciens articles.
