@@ -48,7 +48,7 @@ export function useAccount() {
     await store.clear()
     takeReturnAddress(localStorage)
     // Rien d'un compte ne doit rester pour le suivant.
-    clearNuxtState(['no-household', 'chosen-freezer', 'undo-message', 'undo-action'])
+    clearNuxtState(['no-household', 'chosen-freezer', 'undo-message', 'undo-action', 'meal-people'])
     await navigateTo('/connexion')
   }
 

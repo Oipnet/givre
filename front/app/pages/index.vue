@@ -143,9 +143,9 @@ const sheet = computed(() => ({
 }))
 const sheetOpen = computed(() => sheet.value.product !== '' || sheet.value.name !== '' || sheet.value.sentence !== undefined || sheet.value.meal !== undefined || sheet.value.shopping !== undefined)
 const sheetKind = computed(() => {
-  const { product, name, sentence, meal } = sheet.value
+  const { product, name, quantity, sentence, meal } = sheet.value
   if (product) return { key: product, label: 'Fiche du produit' }
-  if (name) return { key: name, label: 'Produit à ranger' }
+  if (name) return { key: `${quantity ?? 1} ${name}`, label: 'Produit à ranger' }
   if (sentence !== undefined) return { key: `dictee-${sentence}`, label: 'Dictée' }
   return meal === undefined ? { key: 'courses', label: 'Liste de courses' } : { key: 'repas', label: 'Idées de repas' }
 })
@@ -473,6 +473,7 @@ watch(searching, (open) => {
         v-model="query"
         scan
         dictee
+        :protegee="message !== null"
         @dicter="show({ sentence: '' })"
         @scanner="navigateTo('/scanner')"
         @ecrire="search"

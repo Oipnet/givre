@@ -1,13 +1,27 @@
 <script setup lang="ts">
 /** Scanner, écrire, dicter. Se place dans l'emplacement `pied` de UxEcran, ou `recherche` de UxEntete. */
-const { entete } = defineProps<{
+const { entete, protegee } = defineProps<{
   /** Posée sur l'en-tête bleu : la touche « / » y place le curseur. */
   entete?: boolean
   /** Affiche le bouton « Scanner un code-barres ». */
   scan?: boolean
   /** Affiche le bouton « Dicter ». */
   dictee?: boolean
+  /**
+   * Vrai si l'écran s'ouvre après une action, avec « Annuler ». Son bouton était au même endroit : au début, un deuxième
+   * appui rapide ouvrirait la recherche, qui retire ce message.
+   */
+  protegee?: boolean
 }>()
+
+const DELAI_TOUCHER = 400
+const touchable = ref(!protegee)
+if (protegee) {
+  const attente = setTimeout(() => {
+    touchable.value = true
+  }, DELAI_TOUCHER)
+  onUnmounted(() => clearTimeout(attente))
+}
 
 const texte = defineModel<string>({ default: '' })
 
@@ -32,7 +46,10 @@ if (entete) {
 </script>
 
 <template>
-  <div class="flex items-center gap-2.5">
+  <div
+    class="flex items-center gap-2.5"
+    :class="!touchable && 'pointer-events-none'"
+  >
     <UxBoutonIcone
       v-if="scan"
       icone="scanner"

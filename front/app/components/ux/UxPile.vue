@@ -3,6 +3,8 @@
 const { sens = 'colonne', espace = 'normal' } = defineProps<{
   sens?: 'colonne' | 'ligne' | 'grille'
   espace?: 'serre' | 'normal' | 'large'
+  /** Ne reçoit aucun appui, sans changer d'aspect : le temps qu'un double appui passe. */
+  gelee?: boolean
 }>()
 
 const CLASSES_SENS = {
@@ -19,7 +21,7 @@ const CLASSES_ESPACE = {
 </script>
 
 <template>
-  <div :class="[CLASSES_SENS[sens], CLASSES_ESPACE[espace]]">
+  <div :class="[CLASSES_SENS[sens], CLASSES_ESPACE[espace], gelee && 'pointer-events-none']">
     <slot />
   </div>
 </template>

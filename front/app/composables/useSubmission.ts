@@ -1,7 +1,12 @@
 import { noErrors, toFormErrors } from '~/lib/form-errors'
 
-/** Envoi d'un formulaire ou d'une action : un seul à la fois, et les erreurs prêtes à afficher. */
-export function useSubmission<Args extends unknown[]>(send: (...args: Args) => Promise<unknown>) {
+/**
+ * Envoi d'un formulaire ou d'une action : un seul à la fois, et les erreurs prêtes à afficher.
+ *
+ * Avec `once`, un envoi réussi est le dernier : l'écran va se fermer, et un deuxième appui rapide, avant qu'il disparaisse,
+ * ne doit rien compter de plus. `send` rend alors `false` s'il n'a rien fait, pour un champ à corriger par exemple.
+ */
+export function useSubmission<Args extends unknown[]>(send: (...args: Args) => Promise<unknown>, { once = false } = {}) {
   const pending = ref(false)
   const errors = ref(noErrors())
 
@@ -10,12 +15,11 @@ export function useSubmission<Args extends unknown[]>(send: (...args: Args) => P
     pending.value = true
     errors.value = noErrors()
     try {
-      await send(...args)
+      const sent = await send(...args)
+      pending.value = once && sent !== false
     }
     catch (error) {
       errors.value = toFormErrors(error)
-    }
-    finally {
       pending.value = false
     }
   }

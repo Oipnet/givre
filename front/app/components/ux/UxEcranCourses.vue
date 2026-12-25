@@ -65,10 +65,10 @@ const isWrong = (index: number) => Object.keys(errors.value[index] ?? {}).length
 const saving = useSubmission(async () => {
   checked.value = true
   for (const [index, entry] of entries.value.entries()) if (isWrong(index)) entry.open = true
-  if (errors.value.some((_, index) => isWrong(index))) return
+  if (errors.value.some((_, index) => isWrong(index))) return false
   await putAway(entries.value.map(({ draft }) => draft))
   emit('fini')
-})
+}, { once: true })
 const problem = computed(() => saving.errors.value.message
   || (errors.value.some((_, index) => isWrong(index)) ? 'Il reste un champ à corriger.' : ''))
 </script>

@@ -157,6 +157,19 @@ test('un produit cherché se range dans le volet, sans quitter la recherche', as
   await expect(page.getByRole('heading', { name: 'Oui, il en reste 4' })).toBeVisible()
 })
 
+test('le même produit cherché avec un autre nombre change celui du volet', async ({ page }) => {
+  await signIn(page)
+  await page.goto('/')
+  const search = page.getByRole('textbox', { name: 'Chercher ou ajouter' })
+  const quantity = page.getByRole('complementary', { name: 'Produit à ranger' }).getByRole('textbox', { name: /^Quantité/ })
+  await search.fill('4 gâteaux')
+  await search.press('Enter')
+  await expect(quantity).toHaveValue('4')
+  await search.fill('2 gâteaux')
+  await search.press('Enter')
+  await expect(quantity).toHaveValue('2')
+})
+
 test('une fenêtre trop étroite pour le volet ouvre la page', async ({ page }) => {
   await signIn(page)
   await page.goto('/?produit=i1')

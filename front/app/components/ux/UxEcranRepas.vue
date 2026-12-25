@@ -97,11 +97,11 @@ watch(() => idee, () => {
 const exits = computed(() => idea.value ? mealExits(idea.value, products.value, freezers.value ?? [], people.value, chosen.value) : [])
 const total = computed(() => exits.value.reduce((sum, { quantity }) => sum + quantity, 0))
 
-function takeOut() {
-  if (!idea.value) return
+const leaving = useSubmission(async () => {
+  if (!idea.value) return false
   void cook(idea.value, exits.value)
   emit('fini')
-}
+}, { once: true })
 
 const age = computed(() => offline.value && kept.value ? `Hors ligne, ${describeAge(kept.value.at)}` : '')
 </script>
@@ -148,8 +148,8 @@ const age = computed(() => offline.value && kept.value ? `Hors ligne, ${describe
     <template #pied>
       <UxPile espace="serre">
         <UxBouton
-          :desactive="!total"
-          @click="takeOut"
+          :desactive="!total || leaving.pending.value"
+          @click="leaving.submit()"
         >
           {{ total ? `Sortir ${total} du stock` : 'Rien à sortir du stock' }}
         </UxBouton>

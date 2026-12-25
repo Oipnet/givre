@@ -47,7 +47,7 @@ L'intégration continue (`.github/workflows/ci.yml`) lance ces contrôles à cha
 
 Le téléphone d'abord, puis le grand écran (à partir de `lg`, 1024 px). La mise en page large est dans les composants : la page choisit `disposition` sur `UxEcran` (`colonne`, `large` ou `moities`), range ses blocs dans `UxColonnes`, et n'utilise `UxSelonEcran` que si le contenu lui-même diffère. Sur l'accueil, `UxBarreAction` est posé deux fois : en bas pour le téléphone, dans l'en-tête pour l'ordinateur. La variante Tailwind `moities:` vise un écran en deux moitiés. `e2e/grand-ecran.spec.ts` est joué sur ordinateur, les autres parcours sur téléphone.
 
-Une page exige une connexion, sauf si elle est dans la liste de `app/utils/public-pages.ts`. La page demandée sans session se rouvre après la connexion (`app/lib/return-address.ts`) : elle est gardée 30 minutes sur l'appareil, car le lien de l'email s'ouvre dans un autre onglet. Un formulaire utilise `useSubmission()`, qui range les erreurs de Symfony par champ.
+Une page exige une connexion, sauf si elle est dans la liste de `app/utils/public-pages.ts`. La page demandée sans session se rouvre après la connexion (`app/lib/return-address.ts`) : elle est gardée 30 minutes sur l'appareil, car le lien de l'email s'ouvre dans un autre onglet. Un formulaire utilise `useSubmission()`, qui range les erreurs de Symfony par champ. Un bouton qui range ou sort puis ferme son écran prend `once` : un double appui, courant avec des gants, compterait deux fois (`e2e/double-appui.spec.ts`).
 
 Une page qui montre un foyer porte `middleware: 'household'` : sans foyer, l'assistant (`/bienvenue`) s'ouvre. `useHousehold()` donne le foyer courant, `useFreezers()` ses congélateurs.
 
