@@ -44,8 +44,11 @@ async function box(locator: Locator) {
 }
 
 async function expectSideBySide(left: Locator, right: Locator) {
-  const [a, b] = [await box(left), await box(right)]
-  expect(a.x + a.width).toBeLessThanOrEqual(b.x)
+  // Un volet qui s'ouvre déplace le stock : les deux mesures se refont jusqu'à venir du même affichage.
+  await expect(async () => {
+    const [a, b] = [await box(left), await box(right)]
+    expect(a.x + a.width).toBeLessThanOrEqual(b.x)
+  }).toPass({ timeout: 5_000 })
 }
 
 test('la connexion place le formulaire à côté du dessin', async ({ page }) => {

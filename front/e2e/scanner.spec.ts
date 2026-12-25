@@ -103,6 +103,8 @@ test('une correction sur la fiche d’un lot vaut pour le scan suivant', async (
   await page.goto(`/produits/${first!.id}/modifier`)
   await page.getByRole('textbox', { name: 'Nom' }).fill('Pois gourmands')
   await button(page, 'Enregistrer').click()
+  // La page de modification montre déjà le nouveau nom : la fiche ne s'ouvre qu'une fois la correction écrite.
+  await expect(page).toHaveURL(`/produits/${first!.id}`)
   await expect(page.getByRole('heading', { name: 'Pois gourmands' })).toBeVisible()
 
   await page.goto('/scanner')
