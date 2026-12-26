@@ -24,6 +24,9 @@ class GivreApi {
   final http.Client _client;
   final Duration timeout;
 
+  /// Prévenu quand le serveur n'accepte plus la session, quelle que soit la demande.
+  void Function()? onSessionRefused;
+
   /// Copie en mémoire de ce que garde [_store], lue une seule fois.
   late final Future<Map<String, String>> _cookies = _store.read();
 
@@ -73,7 +76,11 @@ class GivreApi {
       throw const NoAnswer();
     }
 
+    final signedIn = cookies.isNotEmpty;
     await _keepCookies(response);
+    if (response.statusCode == 401 && signedIn) {
+      onSessionRefused?.call();
+    }
     return _read(response);
   }
 

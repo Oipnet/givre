@@ -7,7 +7,10 @@ import 'givre_exception.dart';
 
 /// Seule source de vérité sur la connexion. Les écrans l'écoutent et n'appellent jamais [GivreApi] eux-mêmes.
 class SessionRepository extends ChangeNotifier {
-  SessionRepository(this._api);
+  SessionRepository(this._api) {
+    // Une session peut prendre fin sur n'importe quel écran : la connexion s'ouvre alors d'elle-même.
+    _api.onSessionRefused = () => _become(const SignedOut());
+  }
 
   final GivreApi _api;
 
@@ -21,15 +24,9 @@ class SessionRepository extends ChangeNotifier {
 
     try {
       await _loadAccount();
-    } on Refused catch (error) {
-      // Seul un refus déconnecte : une panne du serveur ne dit rien de la session.
-      _become(
-        error.status == 401
-            ? const SignedOut()
-            : SessionUnverified(error.message),
-      );
-    } on NoAnswer catch (error) {
-      _become(SessionUnverified(error.message));
+    } on GivreException catch (error) {
+      // Un refus a déjà déconnecté. Une panne ne dit rien de la session : la personne pourra réessayer.
+      if (_session is! SignedOut) _become(SessionUnverified(error.message));
     }
   }
 

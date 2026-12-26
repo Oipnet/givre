@@ -1,10 +1,14 @@
 import 'dart:convert';
 
+import 'package:flutter_test/flutter_test.dart';
+import 'package:givre/app.dart';
 import 'package:givre/data/givre_api.dart';
 import 'package:givre/data/session_repository.dart';
 import 'package:givre/data/session_store.dart';
+import 'package:givre/data/stock_repository.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
 
 class MemorySessionStore implements SessionStore {
   MemorySessionStore([this.cookies = const {}]);
@@ -24,7 +28,7 @@ typedef Handler = http.Response Function(http.Request request);
 /// Remplace le serveur Nuxt : une réponse par route, et la liste des demandes reçues.
 class FakeServer {
   FakeServer([Map<String, Handler> handlers = const {}])
-    : handlers = {...handlers};
+    : handlers = {'GET /api/households': (_) => reply([]), ...handlers};
 
   static const password = 'un mot de passe solide';
   static const account = {
@@ -47,6 +51,31 @@ class FakeServer {
 
   SessionRepository sessions([SessionStore? store]) =>
       SessionRepository(api(store ?? MemorySessionStore()));
+
+  /// Ouvre l'appli sur un téléphone. Avec [signedIn], une session y est déjà enregistrée.
+  Future<void> open(WidgetTester tester, {bool signedIn = false}) async {
+    tester.view
+      ..physicalSize = const Size(1170, 2532)
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final api = this.api(
+      MemorySessionStore({if (signedIn) 'givre_refresh': 'renouvellement'}),
+    );
+    final sessions = SessionRepository(api);
+    await sessions.restore();
+    await tester.pumpWidget(
+      GivreApp(sessions: sessions, stocks: StockRepository(api)),
+    );
+    await tester.pumpAndSettle();
+  }
+}
+
+/// Touche un bouton par son texte, en défilant jusqu'à lui.
+Future<void> tap(WidgetTester tester, String label) async {
+  await tester.ensureVisible(find.text(label));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(label));
+  await tester.pumpAndSettle();
 }
 
 http.Response reply(Object? json, {int status = 200}) => http.Response.bytes(

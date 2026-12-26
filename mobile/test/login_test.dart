@@ -1,35 +1,11 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:givre/app.dart';
-import 'package:material_ui/material_ui.dart';
 
 import 'fake_server.dart';
 
 /// Parcours joués sur l'appli entière : seuls le serveur et le stockage sont remplacés.
 void main() {
-  Future<void> open(
-    WidgetTester tester,
-    FakeServer server, [
-    MemorySessionStore? store,
-  ]) async {
-    tester.view
-      ..physicalSize = const Size(1170, 2532)
-      ..devicePixelRatio = 3;
-    addTearDown(tester.view.reset);
-    final sessions = server.sessions(store);
-    await sessions.restore();
-    await tester.pumpWidget(GivreApp(sessions: sessions));
-    await tester.pumpAndSettle();
-  }
-
-  Future<void> tap(WidgetTester tester, String label) async {
-    await tester.ensureVisible(find.text(label));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(label));
-    await tester.pumpAndSettle();
-  }
-
   Finder field(String label) => find.bySemanticsLabel(label);
 
   testWidgets('se connecte avec un mot de passe, puis se déconnecte', (
@@ -40,14 +16,14 @@ void main() {
       'GET /api/me': (_) => reply(FakeServer.account),
       'POST /api/auth/logout': (_) => reply(null),
     });
-    await open(tester, server);
+    await server.open(tester);
 
     await tap(tester, 'Utiliser un mot de passe');
     await tester.enterText(field('Votre email'), ' camille@example.com ');
     await tester.enterText(field('Votre mot de passe'), FakeServer.password);
     await tap(tester, 'Se connecter');
 
-    expect(find.text('Bonjour Camille'), findsOneWidget);
+    expect(find.text('camille@example.com'), findsOneWidget);
     expect(jsonDecode(server.requests.first.body), {
       'email': 'camille@example.com',
       'password': FakeServer.password,
@@ -63,7 +39,7 @@ void main() {
       'POST /api/auth/magic-login': (_) => replySession(),
       'GET /api/me': (_) => reply(FakeServer.account),
     });
-    await open(tester, server);
+    await server.open(tester);
 
     await tester.enterText(field('Votre email'), 'camille@example.com');
     await tap(tester, 'Recevoir un lien de connexion');
@@ -82,7 +58,7 @@ void main() {
       'https://givre.example.com/connexion/lien#0a1b',
     );
     await tap(tester, 'Se connecter');
-    expect(find.text('Bonjour Camille'), findsOneWidget);
+    expect(find.text('camille@example.com'), findsOneWidget);
     expect(jsonDecode(server.requests[1].body), {'token': '0a1b'});
   });
 
@@ -95,7 +71,7 @@ void main() {
       'POST /api/auth/login': (_) =>
           refuse(401, 'Email ou mot de passe incorrect.'),
     });
-    await open(tester, server);
+    await server.open(tester);
 
     await tap(tester, 'Recevoir un lien de connexion');
     expect(find.text('Indiquez votre email.'), findsOneWidget);
@@ -111,7 +87,7 @@ void main() {
     final server = FakeServer({
       'POST /api/auth/magic-link': (_) => reply(null),
     });
-    await open(tester, server);
+    await server.open(tester);
 
     await tester.tap(find.text('Recevoir un lien de connexion'));
     await tester.tap(find.text('Recevoir un lien de connexion'));
@@ -127,11 +103,7 @@ void main() {
       'GET /api/me': (_) =>
           refuse(503, 'Le service est momentanément indisponible.'),
     });
-    await open(
-      tester,
-      server,
-      MemorySessionStore({'givre_refresh': 'renouvellement'}),
-    );
+    await server.open(tester, signedIn: true);
     expect(
       find.text('Le service est momentanément indisponible.'),
       findsOneWidget,
@@ -139,6 +111,6 @@ void main() {
 
     server.handlers['GET /api/me'] = (_) => reply(FakeServer.account);
     await tap(tester, 'Réessayer');
-    expect(find.text('Bonjour Camille'), findsOneWidget);
+    expect(find.text('camille@example.com'), findsOneWidget);
   });
 }

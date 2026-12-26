@@ -122,6 +122,8 @@ test('ce qui manque pour un repas va sur la liste', async ({ page }) => {
   await page.getByRole('button', { name: /Pizza du soir/ }).click()
   await button(page, 'Ajouter aux courses').click()
   await expect(button(page, 'Sur la liste de courses')).toBeDisabled()
+  // Le bouton change avant l'écriture sur l'appareil, que recharger la page interromprait.
+  await expect.poll(() => countWaiting(page)).toBe(0)
 
   await page.goto('/courses')
   await expect(toBuy(page).getByRole('checkbox')).toHaveText([/Roquette/, /Huile d’olive/])
