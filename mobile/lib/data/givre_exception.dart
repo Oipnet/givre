@@ -40,6 +40,9 @@ class Refused extends GivreException {
 
   final int status;
 
+  /// Vrai si la même demande peut réussir plus tard : serveur en panne, trop de demandes, ou session à rouvrir.
+  bool get isTemporary => status >= 500 || status == 429 || status == 401;
+
   /// Message par champ de formulaire.
   final Map<String, String> fields;
 }

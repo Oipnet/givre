@@ -13,5 +13,5 @@ void main() {
   // Chaque couche reçoit celle du dessous : les tests en remplacent une sans toucher aux autres.
   final api = GivreApi(givreUrl, const SecureSessionStore());
   final sessions = SessionRepository(api)..restore();
-  runApp(GivreApp(sessions: sessions, stocks: StockRepository(api)));
+  runApp(GivreApp(sessions: sessions, stocks: StockRepository(api, sessions)));
 }

@@ -6,7 +6,7 @@ Une version réduite de Givre, écrite avec Flutter : se connecter, voir le stoc
 | --- | --- | --- |
 | 1 | Socle et connexion | fait |
 | 2 | Voir le stock par tiroir | fait |
-| 3 | Sortir un produit, et annuler | à faire |
+| 3 | Sortir un produit, et annuler | fait |
 | 4 | Ajouter un produit | à faire |
 | 5 | Scanner un code-barres | à faire |
 | 6 | Icône, écran d'ouverture et publication | à faire |
@@ -53,6 +53,12 @@ C'est l'[architecture conseillée par Flutter](https://docs.flutter.dev/app-arch
 **D'où vient ce que montre l'accueil ?** `StockRepository` demande les congélateurs et les articles en même temps. Le serveur envoie des lots, un par ajout ; `Stock` les regroupe en lignes, « 5 Steaks hachés », comme sur le site. Ce regroupement et le calcul des échéances sont du Dart pur, dans `domain/` : ils se testent sans écran ni serveur, avec les mêmes exemples que le site.
 
 **Quand le stock est-il relu ?** À l'ouverture, au retour de l'appli au premier plan, et en tirant l'écran vers le bas. Si le serveur ne répond pas, le stock déjà lu reste affiché, avec un message. Rien n'est gardé une fois l'appli fermée.
+
+**Que se passe-t-il quand on touche « −1 » ?** `StockRepository` ajoute un mouvement à sa file et l'écran change aussitôt : il montre le stock du serveur, plus la file. Le mouvement part ensuite. « Annuler » n'efface rien, il ajoute le mouvement contraire.
+
+**Et si la réponse se perd ?** L'appli ne sait pas si le serveur a compté la sortie. Elle garde le mouvement et le renvoie avec le même identifiant, que le serveur reconnaît : il ne le compte qu'une fois. Le renvoi se fait avec « Réessayer », à la sortie suivante, en tirant l'écran, ou au retour de l'appli au premier plan. La file est en mémoire : une appli fermée avant l'envoi perd la sortie, et le message le dit.
+
+**Pourquoi un seul échange à la fois ?** Une lecture faite pendant un envoi pourrait contenir la sortie ou non, et l'écran la compterait deux fois ou pas du tout. L'écran n'attend jamais cette file : seul le réseau passe en ordre.
 
 **Et si la session prend fin ?** `GivreApi` prévient `SessionRepository` au premier refus, quel que soit l'écran, et l'écran de connexion s'ouvre.
 

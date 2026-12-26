@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:givre/domain/deadline.dart';
 import 'package:givre/domain/freezer.dart';
 import 'package:givre/domain/item.dart';
+import 'package:givre/domain/movement.dart';
 import 'package:givre/domain/stock.dart';
 
 /// Les mêmes exemples que `front/tests/lib/stock.test.ts` : les deux applis doivent montrer la même chose.
@@ -45,7 +46,7 @@ void main() {
       name: name,
       frozenOn: frozenOn,
       bestBefore: bestBefore,
-      quantity: quantity,
+      balance: quantity,
     );
 
     /// Ce qu'on lit dans un tiroir, comme « 5 Steaks hachés ».
@@ -106,6 +107,55 @@ void main() {
         ]),
         ['2 Pain'],
       );
+    });
+
+    test('sortir vide le lot le plus urgent, puis entame le suivant', () {
+      final urgent = item('Pain', '2027-01-03');
+      final other = item(
+        'Pain',
+        '2027-02-03',
+        quantity: 2,
+        frozenOn: '2026-12-10',
+      );
+      final stock = Stock(freezers: const [], items: [other, urgent]);
+      final [line] = stock.linesIn(top);
+      expect(line.lots.first, urgent);
+
+      final [after] = stock.after(Movement.exit(line.lots.first)).linesIn(top);
+      expect((after.quantity, after.bestBefore), (2, '2027-02-03'));
+      expect(after.lots.first.id, other.id);
+    });
+
+    test('la ligne qu’on vient de toucher garde sa place, même à zéro', () {
+      final bread = item('Pain', '2027-01-03');
+      final before = Stock(
+        freezers: const [],
+        items: [
+          bread,
+          item('Soupe', '2027-01-10'),
+          item('Pain', '2027-02-03', frozenOn: '2026-12-10'),
+        ],
+      );
+      final line = before.linesIn(top).first;
+      final kept = (key: line.key, bestBefore: line.bestBefore);
+      List<String> names(Stock stock, {KeptLine? kept}) => [
+        for (final line in stock.linesIn(top, kept: kept))
+          '${line.quantity} ${line.name}',
+      ];
+
+      final after = before.after(Movement.exit(bread));
+      expect(names(after), ['1 Soupe', '1 Pain']);
+      expect(names(after, kept: kept), ['1 Pain', '1 Soupe']);
+
+      final last = after.after(Movement.exit(after.line(line.key)!.lots.first));
+      expect(names(last), ['1 Soupe']);
+      expect(names(last, kept: kept), ['0 Pain', '1 Soupe']);
+    });
+
+    test('un stock négatif s’affiche à zéro', () {
+      final lot = item('Pain', '2027-01-03', quantity: -1);
+      expect(lot.quantity, 0);
+      expect(lot.moved(2).quantity, 1);
     });
   });
 }

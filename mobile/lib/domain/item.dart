@@ -1,3 +1,5 @@
+import 'dart:math';
+
 /// Un lot : ce qui a été rangé en une fois, avec ses dates.
 /// Le serveur envoie d'autres champs. Seuls ceux que l'appli utilise sont lus.
 class Item {
@@ -7,7 +9,7 @@ class Item {
     required this.name,
     required this.frozenOn,
     required this.bestBefore,
-    required this.quantity,
+    required this.balance,
   });
 
   factory Item.fromJson(Map<String, dynamic> json) => Item(
@@ -16,7 +18,7 @@ class Item {
     name: json['name'] as String,
     frozenOn: json['frozenOn'] as String,
     bestBefore: json['bestBefore'] as String,
-    quantity: json['quantity'] as int,
+    balance: json['balance'] as int,
   );
 
   final String id;
@@ -26,5 +28,19 @@ class Item {
   /// AAAA-MM-JJ : ces dates se comparent comme du texte.
   final String frozenOn;
   final String bestBefore;
-  final int quantity;
+
+  /// Somme exacte des mouvements. Négative si deux téléphones ont sorti la même dernière unité.
+  final int balance;
+
+  /// Ce qu'on montre.
+  int get quantity => max(0, balance);
+
+  Item moved(int quantity) => Item(
+    id: id,
+    compartmentId: compartmentId,
+    name: name,
+    frozenOn: frozenOn,
+    bestBefore: bestBefore,
+    balance: balance + quantity,
+  );
 }

@@ -18,7 +18,7 @@ void main() {
     'name': name,
     'frozenOn': '2026-12-01',
     'bestBefore': inDays(400),
-    'quantity': quantity,
+    'balance': quantity,
     // Un champ que l'appli ne connaît pas encore ne doit pas la gêner.
     'nouveau': true,
   };
