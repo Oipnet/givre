@@ -8,6 +8,7 @@ class GivreColors extends ThemeExtension<GivreColors> {
     required this.discret,
     required this.tiroir,
     required this.poignee,
+    required this.touche,
     required this.toucheEncre,
     required this.entete,
     required this.onglet,
@@ -24,6 +25,7 @@ class GivreColors extends ThemeExtension<GivreColors> {
     discret: Color(0xFF46606F),
     tiroir: Color(0xFFDDEEF9),
     poignee: Color(0xFFBBDBEF),
+    touche: Color(0xFFFFFFFF),
     toucheEncre: Color(0xFF0A3FB0),
     entete: Color(0xFF0B47C9),
     onglet: Color(0xFF0A3AA6),
@@ -40,6 +42,7 @@ class GivreColors extends ThemeExtension<GivreColors> {
     discret: Color(0xFF9DB8C8),
     tiroir: Color(0xFF0F2A3D),
     poignee: Color(0xFF1F4661),
+    touche: Color(0xFF1B435E),
     toucheEncre: Color(0xFFD5EEFF),
     entete: Color(0xFF0A2C73),
     onglet: Color(0xFF071F54),
@@ -65,6 +68,7 @@ class GivreColors extends ThemeExtension<GivreColors> {
   final Color discret;
   final Color tiroir;
   final Color poignee;
+  final Color touche;
   final Color toucheEncre;
   final Color entete;
   final Color onglet;

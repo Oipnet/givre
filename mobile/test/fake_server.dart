@@ -40,8 +40,12 @@ class FakeServer {
   final Map<String, Handler> handlers;
   final List<http.Request> requests = [];
 
+  /// Tant qu'il n'a pas abouti, les réponses attendent.
+  Future<void>? delay;
+
   late final client = MockClient((request) async {
     requests.add(request);
+    await delay;
     final handler = handlers['${request.method} ${request.url.path}'];
     return handler?.call(request) ?? refuse(404, 'Route inconnue.');
   });
@@ -64,7 +68,7 @@ class FakeServer {
     final sessions = SessionRepository(api);
     await sessions.restore();
     await tester.pumpWidget(
-      GivreApp(sessions: sessions, stocks: StockRepository(api)),
+      GivreApp(sessions: sessions, stocks: StockRepository(api, sessions)),
     );
     await tester.pumpAndSettle();
   }

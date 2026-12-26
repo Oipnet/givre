@@ -6,6 +6,7 @@ import '../theme.dart';
 import '../widgets/frost_edge.dart';
 import '../widgets/givre_button.dart';
 import '../widgets/givre_error.dart';
+import '../widgets/notice_bar.dart';
 import 'compartment_card.dart';
 import 'freezer_tabs.dart';
 import 'home_view_model.dart';
@@ -50,28 +51,40 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             _header(context),
             Expanded(
-              child: RefreshIndicator(
-                onRefresh: _viewModel.refresh,
-                child: ListView(
-                  // Même un contenu court se tire vers le bas pour être relu.
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding:
-                      const EdgeInsets.fromLTRB(16, 4, 16, 24) +
-                      EdgeInsets.only(
-                        bottom: MediaQuery.paddingOf(context).bottom,
-                      ),
-                  children: [
-                    GivreError(_viewModel.message),
-                    ..._content(),
-                    const SizedBox(height: 24),
-                    ..._footer(context),
-                  ],
-                ),
+              child: Stack(
+                children: [
+                  _list(context),
+                  if (_viewModel.notice case final notice?)
+                    Positioned(
+                      left: 12,
+                      right: 12,
+                      bottom: 12 + MediaQuery.paddingOf(context).bottom,
+                      child: NoticeBar(notice),
+                    ),
+                ],
               ),
             ),
           ],
         ),
       ),
+    ),
+  );
+
+  Widget _list(BuildContext context) => RefreshIndicator(
+    onRefresh: _viewModel.refresh,
+    child: ListView(
+      // Même un contenu court se tire vers le bas pour être relu.
+      physics: const AlwaysScrollableScrollPhysics(),
+      // En bas, la place du message : il ne doit jamais cacher la fin de la liste.
+      padding:
+          const EdgeInsets.fromLTRB(16, 4, 16, 104) +
+          EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+      children: [
+        GivreError(_viewModel.message),
+        ..._content(),
+        const SizedBox(height: 24),
+        ..._footer(context),
+      ],
     ),
   );
 
@@ -150,7 +163,8 @@ class _HomeScreenState extends State<HomeScreen> {
           padding: const EdgeInsets.only(bottom: 14),
           child: CompartmentCard(
             compartment: compartment,
-            lines: stock.linesIn(compartment),
+            lines: _viewModel.linesIn(compartment),
+            onTakeOut: _viewModel.takeOut,
           ),
         ),
     ];
