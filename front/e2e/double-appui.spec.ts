@@ -77,6 +77,11 @@ test('une phrase dictée ne sort ses produits qu’une fois', async ({ page }) =
 test('une photo n’est lue et rangée qu’une fois', async ({ page }) => {
   await setCamera(page)
   const images = await answerPhotos(page, [{ name: 'Pain', quantity: 2 }])
+  // Claude met des secondes à lire une photo. Une réponse immédiate placerait « Ranger » sous le deuxième appui.
+  await page.route('**/api/households/*/photo-readings', async (route) => {
+    await new Promise(resolve => setTimeout(resolve, 1_500))
+    await route.fallback()
+  })
   await openWith(page, [{ name: 'Pain', quantity: 6 }])
   await aim(page)
   await page.goto('/photo')

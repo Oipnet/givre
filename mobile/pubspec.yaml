@@ -1,0 +1,29 @@
+name: givre
+description: Givre sur iPhone et Android, l'inventaire de ses congélateurs.
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_secure_storage: ^11.2.0
+  http: ^1.7.0
+  material_ui: ^1.14.0
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  fonts:
+    - family: Lexend
+      fonts:
+        # Police variable : un seul fichier pour toutes les graisses. Sa licence est à côté.
+        - asset: assets/fonts/Lexend.ttf

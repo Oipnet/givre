@@ -1,0 +1,84 @@
+name: Mobile
+
+on:
+  pull_request:
+    paths: ['mobile/**', '.github/workflows/mobile.yml']
+  push:
+    branches: [main]
+    paths: ['mobile/**', '.github/workflows/mobile.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: mobile
+
+env:
+  FLUTTER_VERSION: 3.50.4
+
+jobs:
+  android:
+    name: Contrôles et Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - name: Mise en forme
+        run: dart format --output=none --set-exit-if-changed lib test integration_test
+      - name: Analyse
+        run: flutter analyze
+      - name: Tests
+        run: flutter test
+      - name: Construire pour Android
+        run: flutter build apk --release
+
+  ios:
+    name: iPhone
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      # Sans signature : elle demande un compte développeur Apple.
+      - name: Construire pour l'iPhone
+        run: flutter build ios --release --no-codesign
+
+  trousseau:
+    name: Trousseau de l'iPhone
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      # Version bêta : avec la 3.50, « flutter test » manque parfois le démarrage de l'appli sur un simulateur, et attend sans fin.
+      # Corrigé par https://github.com/flutter/flutter/pull/193142. Reprendre FLUTTER_VERSION dès qu'une version stable le contient.
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: beta
+          flutter-version: 3.51.0-0.1.pre
+          cache: true
+      - name: Tests sur un simulateur
+        run: |
+          device=$(xcrun simctl list devices available --json | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device"
+          flutter test integration_test --device-id "$device"
