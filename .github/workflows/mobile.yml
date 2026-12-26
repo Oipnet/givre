@@ -50,7 +50,7 @@ jobs:
   ios:
     name: iPhone
     runs-on: macos-latest
-    timeout-minutes: 40
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
@@ -59,7 +59,23 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
       - run: flutter pub get --enforce-lockfile
-      # Construit l'appli, puis essaie le trousseau, qui n'existe que sur un iPhone ou son simulateur.
+      # Sans signature : elle demande un compte développeur Apple.
+      - name: Construire pour l'iPhone
+        run: flutter build ios --release --no-codesign
+
+  trousseau:
+    name: Trousseau de l'iPhone
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      # Version bêta : avec la 3.50, « flutter test » manque parfois le démarrage de l'appli sur un simulateur, et attend sans fin.
+      # Corrigé par https://github.com/flutter/flutter/pull/193142. Reprendre FLUTTER_VERSION dès qu'une version stable le contient.
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: beta
+          flutter-version: 3.51.0-0.1.pre
+          cache: true
       - name: Tests sur un simulateur
         run: |
           device=$(xcrun simctl list devices available --json | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
