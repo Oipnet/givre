@@ -171,6 +171,7 @@ Une page charge ses données par un composable (`app/composables/`). Les types �
 
 - `mobile/README.md` dit comment la lancer, comment elle est construite et où en sont les étapes. Contrôles, dans `mobile/` : `dart format`, `flutter analyze`, `flutter test`. La CI (`.github/workflows/mobile.yml`) construit pour Android et essaie sur un simulateur d'iPhone.
 - **Elle appelle les routes de `server/`, comme le site, jamais Symfony**, avec les mêmes cookies de session. Un ancien téléphone garde une ancienne appli : ne pas changer le sens d'une de ces routes.
+- Elle lit le stock en ligne (`GET …/items` et `…/freezers`), sans file ni copie sur l'appareil. `lib/domain/stock.dart`, `deadline.dart` et `text.dart` reprennent les règles de `front/app/lib/stock.ts` et `text.ts` : les changer ensemble.
 - Un écran écoute son view model, qui appelle un repository, qui appelle `GivreApi`. Un écran n'appelle jamais `GivreApi`.
 - Les règles Tailwind et `Ux*` ne valent que pour le site. Ici, les composants sont dans `lib/ui/widgets/`, et les couleurs, sous leurs noms du site, dans `GivreColors`.
 - Ce code doit rester facile à relire et à expliquer : une étape par pull request, peu de dépendances, et rien qui ne serve pas encore.

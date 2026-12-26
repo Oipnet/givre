@@ -7,11 +7,14 @@ class GivreColors extends ThemeExtension<GivreColors> {
     required this.encre,
     required this.discret,
     required this.tiroir,
+    required this.poignee,
     required this.toucheEncre,
     required this.entete,
+    required this.onglet,
     required this.action,
     required this.actionEncre,
     required this.depasse,
+    required this.depasseEncre,
     required this.trait,
   });
 
@@ -20,11 +23,14 @@ class GivreColors extends ThemeExtension<GivreColors> {
     encre: Color(0xFF071F33),
     discret: Color(0xFF46606F),
     tiroir: Color(0xFFDDEEF9),
+    poignee: Color(0xFFBBDBEF),
     toucheEncre: Color(0xFF0A3FB0),
     entete: Color(0xFF0B47C9),
+    onglet: Color(0xFF0A3AA6),
     action: Color(0xFF0B47C9),
     actionEncre: Color(0xFFFFFFFF),
     depasse: Color(0xFFB81429),
+    depasseEncre: Color(0xFFFFFFFF),
     trait: Color(0xFFC9DCE8),
   );
 
@@ -33,16 +39,23 @@ class GivreColors extends ThemeExtension<GivreColors> {
     encre: Color(0xFFEAF6FF),
     discret: Color(0xFF9DB8C8),
     tiroir: Color(0xFF0F2A3D),
+    poignee: Color(0xFF1F4661),
     toucheEncre: Color(0xFFD5EEFF),
     entete: Color(0xFF0A2C73),
+    onglet: Color(0xFF071F54),
     action: Color(0xFF9AD4FF),
     actionEncre: Color(0xFF04233A),
     depasse: Color(0xFFFF8B8F),
+    depasseEncre: Color(0xFF36000A),
     trait: Color(0xFF24465C),
   );
 
   /// Le texte posé sur [entete], dans les deux thèmes.
   static const enteteEncre = Color(0xFFFFFFFF);
+
+  /// Un produit à finir, dans les deux thèmes.
+  static const bientot = Color(0xFFFFC22E);
+  static const bientotEncre = Color(0xFF2B1D00);
 
   static GivreColors of(BuildContext context) =>
       Theme.of(context).extension<GivreColors>()!;
@@ -51,11 +64,14 @@ class GivreColors extends ThemeExtension<GivreColors> {
   final Color encre;
   final Color discret;
   final Color tiroir;
+  final Color poignee;
   final Color toucheEncre;
   final Color entete;
+  final Color onglet;
   final Color action;
   final Color actionEncre;
   final Color depasse;
+  final Color depasseEncre;
   final Color trait;
 
   @override

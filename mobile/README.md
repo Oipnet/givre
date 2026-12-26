@@ -5,7 +5,7 @@ Une version réduite de Givre, écrite avec Flutter : se connecter, voir le stoc
 | Étape | Contenu | État |
 | --- | --- | --- |
 | 1 | Socle et connexion | fait |
-| 2 | Voir le stock par tiroir | à faire |
+| 2 | Voir le stock par tiroir | fait |
 | 3 | Sortir un produit, et annuler | à faire |
 | 4 | Ajouter un produit | à faire |
 | 5 | Scanner un code-barres | à faire |
@@ -49,6 +49,12 @@ C'est l'[architecture conseillée par Flutter](https://docs.flutter.dev/app-arch
 **Pourquoi des cookies dans une appli ?** C'est ainsi que ce serveur garde une session, et il renouvelle seul le jeton de 15 minutes. `GivreApi` fait ce que ferait un navigateur : garder les cookies reçus et les renvoyer. Ils sont chiffrés par le téléphone (trousseau de l'iPhone, Keystore d'Android). L'en-tête `Origin` est là parce que le serveur refuse une modification qui ne vient pas de Givre.
 
 **Pourquoi `sealed class Session` ?** L'écran affiché découle de la session : en cours de lecture, déconnecté, connecté, ou pas encore vérifiée faute de réseau. Avec une classe scellée, un `switch` qui oublie un cas ne compile pas. Le même procédé sépare « pas de réponse » de « refusé » : une panne ne déconnecte personne.
+
+**D'où vient ce que montre l'accueil ?** `StockRepository` demande les congélateurs et les articles en même temps. Le serveur envoie des lots, un par ajout ; `Stock` les regroupe en lignes, « 5 Steaks hachés », comme sur le site. Ce regroupement et le calcul des échéances sont du Dart pur, dans `domain/` : ils se testent sans écran ni serveur, avec les mêmes exemples que le site.
+
+**Quand le stock est-il relu ?** À l'ouverture, au retour de l'appli au premier plan, et en tirant l'écran vers le bas. Si le serveur ne répond pas, le stock déjà lu reste affiché, avec un message. Rien n'est gardé une fois l'appli fermée.
+
+**Et si la session prend fin ?** `GivreApi` prévient `SessionRepository` au premier refus, quel que soit l'écran, et l'écran de connexion s'ouvre.
 
 ## Contrôles
 

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'data/session_repository.dart';
+import 'data/stock_repository.dart';
 import 'domain/session.dart';
 import 'ui/home/home_screen.dart';
 import 'ui/home/home_view_model.dart';
@@ -13,9 +14,10 @@ import 'ui/widgets/givre_error.dart';
 import 'ui/widgets/with_view_model.dart';
 
 class GivreApp extends StatelessWidget {
-  const GivreApp({super.key, required this.sessions});
+  const GivreApp({super.key, required this.sessions, required this.stocks});
 
   final SessionRepository sessions;
+  final StockRepository stocks;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -47,7 +49,7 @@ class GivreApp extends StatelessWidget {
       builder: (viewModel) => LoginScreen(viewModel: viewModel),
     ),
     SignedIn(:final account) => WithViewModel(
-      create: () => HomeViewModel(sessions),
+      create: () => HomeViewModel(sessions, stocks)..refresh(),
       builder: (viewModel) =>
           HomeScreen(account: account, viewModel: viewModel),
     ),
