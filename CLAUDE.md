@@ -11,6 +11,7 @@ navigateur ──> Traefik (HTTPS, en production) ──> serveur Nuxt (service 
 
 - `back/` : PHP 8.5, Symfony 8, API Platform, Doctrine, FrankenPHP.
 - `front/` : Nuxt 4 en SPA (`ssr: false`), TypeScript, Tailwind 4. Le serveur Nuxt tourne aussi en production : il sert la page et les routes de `server/`.
+- `mobile/` : appli Flutter pour iPhone et Android, une version réduite du site. Voir « Appli mobile ».
 - `compose.yaml` est commun ; `compose.override.yaml` s'ajoute en développement, `compose.prod.yaml` en production.
 - **En production, seul `front` est joignable**, par le réseau de Traefik ; aucun service ne publie de port. L'API est sur `api`, la base sur `donnees`, deux réseaux sans accès à Internet. Un service qui appelle l'extérieur prend aussi `sortie`. Mode d'emploi du serveur : `docs/mise-en-ligne.md`.
 - Le réseau de Traefik est partagé avec d'autres sites : `front` y joint l'API par `givre-api`, un nom qu'aucun autre projet n'utilise, et non par `app`.
@@ -165,6 +166,14 @@ Une page charge ses données par un composable (`app/composables/`). Les types �
 - `PushSender` écrit aux seuls services d'envoi des navigateurs, listés dans `NewPushSubscription`, et supprime un abonnement expiré (404 ou 410).
 - `useNotifications()` abonne l'appareil au toucher d'un bouton de « Notre foyer », jamais à l'ouverture, puis renvoie l'abonnement et le fuseau à chaque ouverture.
 - Sans clés VAPID (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`), l'appli marche sans notifications. Les tests créent les leurs.
+
+## Appli mobile
+
+- `mobile/README.md` dit comment la lancer, comment elle est construite et où en sont les étapes. Contrôles, dans `mobile/` : `dart format`, `flutter analyze`, `flutter test`. La CI (`.github/workflows/mobile.yml`) construit pour Android et essaie sur un simulateur d'iPhone.
+- **Elle appelle les routes de `server/`, comme le site, jamais Symfony**, avec les mêmes cookies de session. Un ancien téléphone garde une ancienne appli : ne pas changer le sens d'une de ces routes.
+- Un écran écoute son view model, qui appelle un repository, qui appelle `GivreApi`. Un écran n'appelle jamais `GivreApi`.
+- Les règles Tailwind et `Ux*` ne valent que pour le site. Ici, les composants sont dans `lib/ui/widgets/`, et les couleurs, sous leurs noms du site, dans `GivreColors`.
+- Ce code doit rester facile à relire et à expliquer : une étape par pull request, peu de dépendances, et rien qui ne serve pas encore.
 
 ## Règles du back
 

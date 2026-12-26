@@ -49,6 +49,10 @@ Lancer ensuite l'appli construite, comme ci-dessus, et activer les notifications
 docker compose exec database psql -U app app -c "UPDATE reminder SET next_at = now() WHERE type = 'to_finish'"
 ```
 
+## L'appli mobile
+
+Une version réduite pour iPhone et Android, écrite avec Flutter, est dans [mobile/](mobile/README.md).
+
 ## Mettre en production
 
 Givre tourne en Docker derrière Traefik, sans publier de port. Le mode d'emploi, avec les sauvegardes et les mises à jour, est dans [docs/mise-en-ligne.md](docs/mise-en-ligne.md).
